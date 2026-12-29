@@ -34,11 +34,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Diagnose Qt xcb environment
+        run: |
+          sudo ldconfig
+          ldconfig -p | grep -i xcb-cursor || true
+          ls -l /usr/lib/x86_64-linux-gnu/libxcb-cursor* || true
+          xvfb-run -a python -c "import ctypes; ctypes.CDLL('libxcb-cursor.so.0'); print('dlopen libxcb-cursor ok')"
+
       - name: Capture GUI screenshots
         env:
-          QT_QPA_PLATFORM: offscreen
+          QT_QPA_PLATFORM: xcb
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: python scripts/capture_screenshots.py
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" python scripts/capture_screenshots.py
 
       - name: Commit screenshots
         run: |
