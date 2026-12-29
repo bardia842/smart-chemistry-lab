@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 
@@ -11,6 +11,8 @@ class MaterialsPanel(QWidget):
         self.materials = []
         title = QLabel("مواد ذخیره‌شده در آزمایشگاه")
         title.setObjectName("panelTitle")
+        self.count_label = QLabel("۰ ماده")
+        self.count_label.setObjectName("hintLabel")
         self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(["نام", "فرمول", "جرم مولی", "Ka", "Kb", "نقش", "منبع"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -26,13 +28,27 @@ class MaterialsPanel(QWidget):
         buttons.addWidget(self.load_button)
         buttons.addWidget(self.refresh_button)
         buttons.addStretch()
+        header = QHBoxLayout()
+        header.addWidget(title)
+        header.addStretch()
+        header.addWidget(self.count_label)
         layout = QVBoxLayout(self)
-        layout.addWidget(title)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+        layout.addLayout(header)
         layout.addWidget(self.table)
         layout.addLayout(buttons)
 
     def set_materials(self, materials):
         self.materials = list(materials or [])
+        self.count_label.setText(f"{len(self.materials)} ماده ثبت‌شده")
+        if not self.materials:
+            self.table.setRowCount(1)
+            self.table.setSpan(0, 0, 1, 7)
+            empty = QTableWidgetItem("هنوز ماده‌ای ثبت نشده است — از بانک مواد PubChem ماده‌ای بگیرید و آن را به آزمایشگاه بیفزایید.")
+            empty.setTextAlignment(Qt.AlignCenter)
+            self.table.setItem(0, 0, empty)
+            return
         self.table.setRowCount(len(self.materials))
         for row, material in enumerate(self.materials):
             role = "اسید" if material.is_acid else ("باز" if material.is_base else material.category)

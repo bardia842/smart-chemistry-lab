@@ -1,10 +1,11 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, QThreadPool
-from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtCore import QSize, QStandardPaths, QThreadPool, Qt
+from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QMainWindow, QMessageBox, QStatusBar, QTabWidget, QWidget, QVBoxLayout,
+    QButtonGroup, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
+    QMessageBox, QPushButton, QStackedWidget, QStatusBar, QVBoxLayout, QWidget,
 )
 
 from app.controllers.app_controller import AppController
@@ -16,6 +17,14 @@ from app.panels.molecule_panel import MoleculePanel
 from app.panels.pubchem_panel import PubChemPanel
 from app.styles.theme import apply_theme
 
+PAGES = [
+    ("lab", "آزمایشگاه مجازی", "شبیه‌سازی تیتراسیون، تجهیزات سه‌بعدی و منحنی pH", "flask"),
+    ("pubchem", "بانک مواد PubChem", "فرمول، جرم مولی، SMILES و ایمنی — مستقیم از PubChem", "database"),
+    ("materials", "مواد ذخیره‌شده", "مواد ثبت‌شده در پایگاه داده محلی آزمایشگاه", "layers"),
+    ("molecule", "ساختار سه‌بعدی", "مولکول تعاملی با چرخش، زوم و حالت‌های نمایشی", "cube"),
+    ("ai", "دستیار هوشمند", "گفت‌وگوی چندمرحله‌ای با حافظه جلسه و زمینه آزمایش", "chat"),
+]
+
 
 def default_db_path() -> str:
     base = QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
@@ -26,54 +35,213 @@ def default_db_path() -> str:
     return str(path)
 
 
+def _nav_icon(kind: str, active: bool) -> QIcon:
+    pixmap = QPixmap(52, 52)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    color = QColor("#38BDF8" if active else "#8FA3BE")
+    pen = QPen(color, 3.2)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.NoBrush)
+    if kind == "flask":
+        painter.drawLine(20, 6, 32, 6)
+        painter.drawLine(22, 6, 22, 18)
+        painter.drawLine(30, 6, 30, 18)
+        painter.drawLine(22, 18, 10, 42)
+        painter.drawLine(30, 18, 42, 42)
+        painter.drawLine(10, 42, 42, 42)
+        painter.setPen(QPen(QColor("#2DD4BF"), 3.0))
+        painter.drawLine(17, 32, 35, 32)
+        painter.drawArc(21, 35, 5, 5, 0, 360)
+        painter.drawArc(28, 37, 4, 4, 0, 360)
+    elif kind == "database":
+        painter.drawEllipse(11, 7, 30, 10)
+        painter.drawLine(11, 12, 11, 40)
+        painter.drawLine(41, 12, 41, 40)
+        painter.drawArc(11, 35, 30, 10, 180 * 16, 180 * 16)
+        painter.drawArc(11, 20, 30, 10, 180 * 16, 180 * 16)
+    elif kind == "layers":
+        for offset in (0, 9, 18):
+            y = 10 + offset
+            painter.drawPoint(0, 0)
+            painter.drawLine(26, y, 42, y + 8)
+            painter.drawLine(42, y + 8, 26, y + 16)
+            painter.drawLine(26, y + 16, 10, y + 8)
+            painter.drawLine(10, y + 8, 26, y)
+    elif kind == "cube":
+        painter.drawLine(26, 6, 43, 15)
+        painter.drawLine(43, 15, 43, 34)
+        painter.drawLine(43, 34, 26, 44)
+        painter.drawLine(26, 44, 9, 34)
+        painter.drawLine(9, 34, 9, 15)
+        painter.drawLine(9, 15, 26, 6)
+        painter.drawLine(26, 24, 43, 15)
+        painter.drawLine(26, 24, 9, 15)
+        painter.drawLine(26, 24, 26, 44)
+    elif kind == "chat":
+        painter.drawRoundedRect(8, 9, 36, 26, 7, 7)
+        painter.drawLine(16, 35, 13, 45)
+        painter.drawLine(13, 45, 24, 35)
+        painter.setBrush(QBrush(color))
+        painter.setPen(Qt.NoPen)
+        for cx in (17, 26, 35):
+            painter.drawEllipse(cx - 2, 20, 5, 5)
+    painter.end()
+    return QIcon(pixmap)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, db_path: str = None, controller: AppController = None, provider=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("آزمایشگاه هوشمند شیمی | Smart Chemistry Lab")
-        self.resize(1320, 860)
+        self.resize(1440, 880)
+        self.setMinimumSize(1140, 680)
         self.thread_pool = QThreadPool.globalInstance()
         self._workers = []
         self._theme_dark = True
         self._last_ai_summary = ""
+        if QApplication.instance() is not None:
+            apply_theme(QApplication.instance(), "dark")
         self.controller = controller or AppController(db_path or default_db_path(), provider=provider)
 
-        central = QWidget(self)
-        layout = QVBoxLayout(central)
-        layout.setContentsMargins(10, 10, 10, 10)
-        self.tabs = QTabWidget()
         self.lab_panel = LabPanel()
         self.pubchem_panel = PubChemPanel()
         self.materials_panel = MaterialsPanel()
         self.molecule_panel = MoleculePanel()
         self.ai_panel = AIPanel()
-        self.tabs.addTab(self.lab_panel, "آزمایشگاه مجازی")
-        self.tabs.addTab(self.pubchem_panel, "بانک مواد PubChem")
-        self.tabs.addTab(self.materials_panel, "مواد ذخیره‌شده")
-        self.tabs.addTab(self.molecule_panel, "ساختار سه‌بعدی")
-        self.tabs.addTab(self.ai_panel, "دستیار هوشمند")
-        layout.addWidget(self.tabs)
+
+        self.page_stack = QStackedWidget(self)
+        self.page_stack.setObjectName("pageStack")
+        for panel in (self.lab_panel, self.pubchem_panel, self.materials_panel, self.molecule_panel, self.ai_panel):
+            self.page_stack.addWidget(panel)
+        self.tabs = self.page_stack
+
+        central = QWidget(self)
+        central.setLayoutDirection(Qt.RightToLeft)
+        root_layout = QHBoxLayout(central)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+        root_layout.addWidget(self._build_sidebar())
+        content = QWidget(central)
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        content_layout.addWidget(self._build_header())
+        content_layout.addWidget(self.page_stack, stretch=1)
+        root_layout.addWidget(content, stretch=1)
         self.setCentralWidget(central)
         self.setStatusBar(QStatusBar(self))
-        self._build_toolbar()
         self._connect_signals()
-        if QApplication.instance() is not None:
-            apply_theme(QApplication.instance(), "dark")
+        self.show_page(0, announce=False)
         self.refresh_materials()
         self.reset_from_panel()
 
-    def _build_toolbar(self):
-        toolbar = self.addToolBar("ابزارها")
-        self.theme_action = QAction("تم روشن", self)
+    def _build_sidebar(self) -> QWidget:
+        sidebar = QFrame(self)
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(238)
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(16, 18, 16, 16)
+        layout.setSpacing(8)
+        title = QLabel("آزمایشگاه هوشمند شیمی")
+        title.setObjectName("sidebarTitle")
+        subtitle = QLabel("Smart Chemistry Lab")
+        subtitle.setObjectName("sidebarSub")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addSpacing(14)
+        nav_label = QLabel("منوی اصلی")
+        nav_label.setObjectName("hintLabel")
+        layout.addWidget(nav_label)
+        layout.addSpacing(4)
+        self.nav_group = QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        self.nav_buttons = []
+        for index, (_key, page_title, _sub, icon_kind) in enumerate(PAGES):
+            button = QPushButton(page_title, sidebar)
+            button.setObjectName("navButton")
+            button.setCheckable(True)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setIcon(_nav_icon(icon_kind, False))
+            button.setIconSize(QSize(24, 24))
+            button.clicked.connect(lambda _checked=False, i=index: self.show_page(i))
+            self.nav_group.addButton(button, index)
+            self.nav_buttons.append(button)
+            layout.addWidget(button)
+        layout.addStretch()
+        ai_card = QFrame(sidebar)
+        ai_card.setObjectName("subtleCard")
+        ai_layout = QVBoxLayout(ai_card)
+        ai_layout.setContentsMargins(12, 10, 12, 10)
+        ai_layout.setSpacing(4)
+        ai_title = QLabel("دستیار هوشمند")
+        ai_title.setObjectName("sectionTitle")
+        status_row = QHBoxLayout()
+        dot = QLabel("")
+        dot.setFixedSize(10, 10)
+        dot.setStyleSheet("background-color: #34D399; border-radius: 5px;")
+        self.ai_status_label = QLabel("حافظه جلسه فعال")
+        self.ai_status_label.setObjectName("hintLabel")
+        status_row.addWidget(dot)
+        status_row.addWidget(self.ai_status_label)
+        status_row.addStretch()
+        ai_layout.addWidget(ai_title)
+        ai_layout.addLayout(status_row)
+        layout.addWidget(ai_card)
+        layout.addSpacing(8)
+        self.theme_action = QPushButton("تم روشن", sidebar)
         self.theme_action.setCheckable(True)
+        self.theme_action.setCursor(Qt.PointingHandCursor)
         self.theme_action.toggled.connect(self._on_theme_toggled)
-        toolbar.addAction(self.theme_action)
-        save_action = QAction("ذخیره گزارش آزمایش", self)
-        save_action.triggered.connect(self.save_report)
-        toolbar.addAction(save_action)
+        layout.addWidget(self.theme_action)
+        version = QLabel("نسخه ۱٫۰٫۰ — دسکتاپ")
+        version.setObjectName("hintLabel")
+        layout.addWidget(version)
+        return sidebar
+
+    def _build_header(self) -> QWidget:
+        header = QFrame(self)
+        header.setObjectName("appHeader")
+        header.setFixedHeight(70)
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(18, 8, 18, 8)
+        layout.setSpacing(12)
+        text_layout = QVBoxLayout()
+        text_layout.setSpacing(1)
+        self.header_title = QLabel(PAGES[0][1])
+        self.header_title.setObjectName("headerTitle")
+        self.header_subtitle = QLabel(PAGES[0][2])
+        self.header_subtitle.setObjectName("headerSub")
+        text_layout.addWidget(self.header_title)
+        text_layout.addWidget(self.header_subtitle)
+        layout.addLayout(text_layout, stretch=1)
         refresh_action = QAction("بازخوانی مواد", self)
         refresh_action.triggered.connect(self.refresh_materials)
-        toolbar.addAction(refresh_action)
-        self.statusBar().showMessage("آماده")
+        self.refresh_button = QPushButton("بازخوانی مواد", header)
+        self.refresh_button.clicked.connect(self.refresh_materials)
+        self.save_button = QPushButton("ذخیره گزارش آزمایش", header)
+        self.save_button.setObjectName("primaryButton")
+        self.save_button.setCursor(Qt.PointingHandCursor)
+        self.save_button.clicked.connect(self.save_report)
+        layout.addWidget(self.refresh_button)
+        layout.addWidget(self.save_button)
+        return header
+
+    def show_page(self, index: int, announce: bool = True):
+        if index < 0 or index >= len(PAGES):
+            return
+        self.page_stack.setCurrentIndex(index)
+        _key, title, subtitle, icon_kind = PAGES[index]
+        self.header_title.setText(title)
+        self.header_subtitle.setText(subtitle)
+        for i, button in enumerate(self.nav_buttons):
+            button.setChecked(i == index)
+            button.setIcon(_nav_icon(PAGES[i][3], i == index))
+        if announce:
+            self.statusBar().showMessage(title)
 
     def _connect_signals(self):
         self.lab_panel.reset_requested.connect(self.reset_from_panel)
@@ -243,7 +411,7 @@ class MainWindow(QMainWindow):
         else:
             title = str(identifier)
         self.molecule_panel.set_molecule(molecule, title)
-        self.tabs.setCurrentWidget(self.molecule_panel)
+        self.show_page(3)
         if molecule is None:
             self.statusBar().showMessage("ساختار سه‌بعدی برای این ماده یافت نشد")
         else:
@@ -260,7 +428,7 @@ class MainWindow(QMainWindow):
 
     def _on_image_finished(self, data):
         self.molecule_panel.set_2d_image(data or b"")
-        self.tabs.setCurrentWidget(self.molecule_panel)
+        self.show_page(3)
         self.statusBar().showMessage("تصویر دوبعدی بارگذاری شد" if data else "تصویر دوبعدی یافت نشد")
 
     def on_safety_requested(self, cid: int):
@@ -287,11 +455,11 @@ class MainWindow(QMainWindow):
             return
         self.refresh_materials()
         self.statusBar().showMessage(f"ماده «{material.name}» به آزمایشگاه افزوده شد")
-        self.tabs.setCurrentWidget(self.materials_panel)
+        self.show_page(2)
 
     def on_material_selected(self, material):
         self.lab_panel.load_material(material)
-        self.tabs.setCurrentWidget(self.lab_panel)
+        self.show_page(0)
         self.reset_from_panel()
         self.statusBar().showMessage(f"ماده {material.name} در آزمایشگاه بارگذاری شد")
 
@@ -334,6 +502,7 @@ class MainWindow(QMainWindow):
         self.theme_action.setText("تم تیره" if checked else "تم روشن")
         if QApplication.instance() is not None:
             apply_theme(QApplication.instance(), mode)
+        self.lab_panel.set_theme_mode(self._theme_dark)
 
     def closeEvent(self, event):
         try:
@@ -348,6 +517,7 @@ def main():
     app.setOrganizationName("Smart Chemistry Lab")
     apply_theme(app, "dark")
     window = MainWindow()
+    window.setLayoutDirection(Qt.RightToLeft)
     window.show()
     return app.exec()
 

@@ -4,6 +4,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QMouseEvent, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
+from app.styles.theme import FONT_FAMILY
 from modules.visualization.molecular_view import atoms_with_render
 
 
@@ -103,7 +104,7 @@ class MoleculeViewer(QWidget):
         painter.fillRect(self.rect(), gradient)
         if self.molecule is None or not self.molecule.atoms:
             painter.setPen(QColor("#94a3b8"))
-            painter.setFont(QFont("Segoe UI", 13))
+            painter.setFont(QFont(FONT_FAMILY, 13))
             painter.drawText(
                 self.rect(),
                 Qt.AlignCenter | Qt.TextWordWrap,
@@ -151,10 +152,10 @@ class MoleculeViewer(QWidget):
                 painter.drawEllipse(int(cx - r - 4), int(cy - r - 4), int((r + 4) * 2), int((r + 4) * 2))
             if r >= 10:
                 painter.setPen(QColor("#ffffff"))
-                painter.setFont(QFont("Segoe UI", max(8, min(13, int(r * 0.75))), QFont.Bold))
+                painter.setFont(QFont(FONT_FAMILY, max(8, min(13, int(r * 0.75))), QFont.Bold))
                 painter.drawText(int(cx - r), int(cy - r * 0.45), int(r * 2), int(r), Qt.AlignCenter, atom["element"])
         painter.setPen(QColor("#cbd5e1"))
-        painter.setFont(QFont("Segoe UI", 10))
+        painter.setFont(QFont(FONT_FAMILY, 10))
         painter.drawText(12, h - 12, "بکشید تا بچرخد • اسکرول برای زوم • برای انتخاب اتم کلیک کنید")
 
     def mousePressEvent(self, event: QMouseEvent):

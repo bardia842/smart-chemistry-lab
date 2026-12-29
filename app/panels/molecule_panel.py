@@ -32,9 +32,12 @@ class MoleculePanel(QWidget):
         self.image_label.setAlignment(Qt.AlignCenter)
         self.image_label.setMinimumSize(260, 220)
         top_row = QHBoxLayout()
+        self.molecule_name_label = QLabel("مولکولی بارگذاری نشده است")
+        self.molecule_name_label.setObjectName("hintLabel")
         top_row.addWidget(self.style_combo)
         top_row.addWidget(self.reset_button)
         top_row.addStretch()
+        top_row.addWidget(self.molecule_name_label)
         splitter = QSplitter()
         splitter.addWidget(self.viewer)
         splitter.addWidget(self.image_label)
@@ -54,6 +57,7 @@ class MoleculePanel(QWidget):
         atoms = len(molecule.atoms)
         bonds = len(molecule.bonds)
         title = title_text or molecule.title or "مولکول"
+        self.molecule_name_label.setText(title)
         self.info_label.setText(f"{title} — اتم‌ها: {atoms} — پیوندها: {bonds}")
 
     def set_2d_image(self, data: bytes):

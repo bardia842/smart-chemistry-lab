@@ -1,0 +1,40 @@
+name: AI Live Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-live:
+    runs-on: ubuntu-latest
+    env:
+      AI_MODE: guest
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Test ChatGPT Android guest endpoint and memory
+        run: python scripts/test_ai_live.py
+
+      - name: Upload AI live result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-live-result
+          path: ai_live_result.json
+          if-no-files-found: ignore

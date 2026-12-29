@@ -90,44 +90,63 @@ class GuestChatGPTProvider(AIProvider):
     def __init__(self, base_url=None, device_id=None, session=None, timeout=(15, 180)):
         self.base_url = (base_url or os.environ.get("AI_GUEST_BASE_URL",
                        "https://android.chat.openai.com")).rstrip("/")
-        self.device_id = device_id or os.environ.get("AI_GUEST_DEVICE_ID") or f"device-{uuid.uuid4()}"
+        self.device_id = device_id or os.environ.get("AI_GUEST_DEVICE_ID") or str(uuid.uuid4())
         self.session = session or requests.Session()
         self.timeout = timeout
         self._sentinel = None
-        self._user_agent = (
-            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/120.0 Mobile"
+        self._user_agent = os.environ.get(
+            "AI_GUEST_USER_AGENT",
+            "ChatGPT/1.2026.321 (Android 14; Pixel 8; sdk=34)",
         )
 
     def is_configured(self) -> bool:
         return True
 
-    def _headers(self, with_auth=True):
+    def _headers(self, with_auth=True, accept="text/event-stream"):
         headers = {
             "Content-Type": "application/json",
             "User-Agent": self._user_agent,
-            "Accept": "application/json, text/event-stream",
+            "Accept": accept,
             "OAI-Device-Id": self.device_id,
+            "OAI-Client-Type": "android",
+            "OAI-App-Brand": "chatgpt_android",
+            "OAI-Language": "en-US",
         }
         if with_auth and self._sentinel:
-            headers["Authorization"] = f"Bearer {self._sentinel}"
+            headers["OpenAI-Sentinel-Chat-Requirements-Token"] = self._sentinel
         return headers
+
+    @staticmethod
+    def _find_token(payload):
+        if isinstance(payload, dict):
+            for key in ("token", "chat_token", "sentinel_token", "sentinel"):
+                value = payload.get(key)
+                if value:
+                    return str(value)
+            for value in payload.values():
+                found = GuestChatGPTProvider._find_token(value)
+                if found:
+                    return found
+        elif isinstance(payload, list):
+            for item in payload:
+                found = GuestChatGPTProvider._find_token(item)
+                if found:
+                    return found
+        return None
 
     def _require_sentinel(self):
         if self._sentinel:
             return
-        url = f"{self.base_url}/backend-anon/chat-requirements"
+        url = f"{self.base_url}/backend-api/sentinel/chat-requirements"
         resp = self.session.post(
-            url, headers=self._headers(with_auth=False), json={}, timeout=self.timeout
+            url, headers=self._headers(with_auth=False, accept="application/json"),
+            json={}, timeout=self.timeout,
         )
-        resp.raise_for_status()
-        data = resp.json()
-        self._sentinel = (
-            data.get("token")
-            or data.get("chat_token")
-            or data.get("sentiel_token")
-            or data.get("sentinel")
-        )
+        if resp.status_code != 200:
+            raise RuntimeError(
+                f"guest chat-requirements HTTP {resp.status_code}: {(resp.text or '')[:300]}"
+            )
+        self._sentinel = self._find_token(resp.json())
         if not self._sentinel:
             raise RuntimeError("could not obtain sentinel token from guest endpoint")
 
@@ -156,7 +175,7 @@ class GuestChatGPTProvider(AIProvider):
             ],
             "parent_message_id": parent_id or str(uuid.uuid4()),
             "conversation_id": conversation_id,
-            "model": model or "text-davinci-002-render-sha",
+            "model": model or os.environ.get("AI_GUEST_MODEL", "text-davinci-002-render-sha"),
             "system_message": system_text,
             "temperature": temperature,
             "history": history,
@@ -167,32 +186,41 @@ class GuestChatGPTProvider(AIProvider):
 
     @staticmethod
     def _reconstruct(frames):
-        snapshot = ""
-        parts = []
+        result = ""
         for frame in frames:
+            if not isinstance(frame, dict):
+                continue
             ftype = frame.get("type") or frame.get("message", {}).get("status")
             content = (
                 frame.get("text")
                 or frame.get("delta")
                 or frame.get("message", {}).get("content", {}).get("parts", [None])[0]
                 or frame.get("content", {}).get("parts", [None])[0]
+                or frame.get("v")
             )
-            if content is None:
+            if not isinstance(content, str) or not content:
                 continue
             if ftype == "snapshot":
-                snapshot = content
+                result = content
+            elif result and content.startswith(result):
+                result = content
+            elif result and content in result and len(content) > 20:
+                continue
             else:
-                parts.append(content)
-        return (snapshot + "".join(parts)).strip() or snapshot.strip()
+                result += content
+        return result.strip()
 
     def complete(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
         self._require_sentinel()
         body, message_id = self._build_body(messages, conversation_id, parent_id, model, temperature)
-        url = f"{self.base_url}/backend-api/conversation"
+        url = f"{self.base_url}/backend-anon/f/conversation"
         resp = self.session.post(
             url, headers=self._headers(), json=body, timeout=self.timeout, stream=True
         )
-        resp.raise_for_status()
+        if resp.status_code != 200:
+            raise RuntimeError(
+                f"guest conversation HTTP {resp.status_code}: {(resp.text or '')[:300]}"
+            )
         frames = []
         new_conv_id = conversation_id
         new_parent = message_id

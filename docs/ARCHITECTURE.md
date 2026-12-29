@@ -62,7 +62,7 @@ AIProvider (abstract)
 - ورودی: CID، نام، فرمول، SMILES، InChI یا InChIKey.
 - دریافت SDF سه‌بعدی از PubChem (`/record/SDF?record_type=3d`).
 - `molecular_view` اتم‌ها (عنصر، مختصات) و پیوندها را پارس می‌کند.
-- رندر تعاملی با QPainter در `app/widgets/molecule_viewer.py`؛ چرخش با کشیدن،
+- رندر تعاملی مولکول با QPainter در `app/widgets/molecule_viewer.py` و صحنه آزمایشگاه با OpenGL اختصاصی در `app/widgets/lab_scene_gl.py` (شیدر GLSL 330، شیشه نیمه‌شفاف، سطح/رنگ مایع، نورپردازی و دوربین مداری)؛ چرخش با کشیدن،
   زوم با اسکرول و انتخاب اتم با کلیک.
 - حالت‌های Ball-and-Stick / Space-Filling / Stick.
 
@@ -93,7 +93,8 @@ Project_Name/
 |------|--------|------|
 | UI | PySide6 | رسمی Qt برای پایتون، پایدار، مناسب مسابقات |
 | محاسبات | numpy/scipy/sympy | استاندارد علمی پایتون |
-| نمودار | matplotlib | پایدار، تعبیه‌پذیر در Qt |
+| نمودار زنده | PyQtGraph | سبک و سریع برای داده تعاملی؛ matplotlib فقط برای شکل‌های خروجی گزارش |
+| صحنه آزمایشگاه | OpenGL اختصاصی (QOpenGLWidget) | سه‌بعدی واقعی بدون حجم سنگین PyVista/VTK و مناسب PyInstaller |
 | سه‌بعدی | matplotlib 3D + SDF از PubChem | بدون وابستگی سنگین RDKit/VTK |
 | شبکه | requests | ساده، با timeout/retry |
 | کش/داده | SQLite (sqlite3) | سبک، بدون سرور |
