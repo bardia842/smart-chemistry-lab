@@ -119,7 +119,7 @@ int main(int argc, char *argv[])
     // context property is not reliably visible, so also register the bridge
     // as a typed QML singleton (referenced as `Bridge` from Theme.qml).
     qmlRegisterType<AppBridge>("SmartChemistryLab", 1, 0, "AppBridge");
-    qmlRegisterSingletonInstance(&bridge, "SmartChemistryLab", 1, 0, "Bridge");
+    qmlRegisterSingletonInstance("SmartChemistryLab", 1, 0, "Bridge", &bridge);
     qDebug() << "[diag] bridge.dark=" << bridge.dark()
              << "bridge.locale=" << bridge.locale()
              << "bridge.fontScale=" << bridge.fontScale();
