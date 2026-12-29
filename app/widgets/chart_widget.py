@@ -134,12 +134,18 @@ class ChartWidget(QWidget):
             max_x = max(max(self._volumes), float(equivalence_ml or 0), float(current_volume or 0))
             self.plot_widget.setXRange(0, max_x * 1.06 if max_x > 0 else 1)
         self.plot_widget.setYRange(0, 14)
-        legend = plot_item.getLegend()
-        if legend is not None:
-            try:
-                legend.setLabelTextColor(colors["text"])
-            except Exception:
-                pass
+        if self._volumes:
+            legend = getattr(plot_item, "legend", None)
+            if legend is None:
+                try:
+                    legend = plot_item.addLegend(offset=(-12, 12))
+                except Exception:
+                    legend = None
+            if legend is not None:
+                try:
+                    legend.setLabelTextColor(colors["text"])
+                except Exception:
+                    pass
 
     def reset_view(self):
         self.plot_widget.enableAutoRange(axis="xy")

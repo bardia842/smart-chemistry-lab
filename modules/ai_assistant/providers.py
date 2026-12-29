@@ -152,8 +152,7 @@ class GuestChatGPTProvider(AIProvider):
 
     def _build_body(self, messages, conversation_id, parent_id, model, temperature):
         system_text = ""
-        history = []
-        last_user = None
+        last_user = ""
         for m in messages:
             role = m.get("role")
             content = m.get("content", "")
@@ -161,26 +160,32 @@ class GuestChatGPTProvider(AIProvider):
                 system_text = content
             elif role == "user":
                 last_user = content
-            else:
-                history.append({"role": role, "content": content})
+        full_text = last_user
+        if system_text and not conversation_id:
+            full_text = f"{system_text}\n\n{last_user}"
         message_id = str(uuid.uuid4())
         body = {
+            "action": "next",
             "messages": [
                 {
                     "id": message_id,
                     "author": {"role": "user"},
-                    "content": {"content_type": "text", "parts": [last_user]},
+                    "content": {"content_type": "text", "parts": [full_text]},
                     "metadata": {"serialization_metadata": {}},
                 }
             ],
             "parent_message_id": parent_id or str(uuid.uuid4()),
+            "model": model or os.environ.get("AI_GUEST_MODEL", "auto"),
             "conversation_id": conversation_id,
-            "model": model or os.environ.get("AI_GUEST_MODEL", "text-davinci-002-render-sha"),
-            "system_message": system_text,
-            "temperature": temperature,
-            "history": history,
-            "timezone_offset_min": 0,
+            "timezone_offset_min": int(os.environ.get("AI_GUEST_TZ_OFFSET_MIN", "-210")),
+            "timezone": os.environ.get("AI_GUEST_TIMEZONE", "Asia/Tehran"),
             "supported_encodings": ["utf-8"],
+            "history_and_training_disabled": True,
+            "conversation_mode": {"kind": "primary_assistant"},
+            "enable_message_debugging": False,
+            "force_use_sse": True,
+            "paragen_cot_summary_display_override": "interactive",
+            "websocket_request_id": str(uuid.uuid4()),
         }
         return body, message_id
 
