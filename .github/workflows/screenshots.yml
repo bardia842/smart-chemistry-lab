@@ -10,9 +10,9 @@ jobs:
   screenshots:
     # The Windows runner's ANGLE/WARP stack only exposes limited ES shaders
     # that Qt rejects, so the OpenGL lab scene cannot initialize there.
-    # Xvfb + Mesa (llvmpipe) provides a real desktop OpenGL 3.3 core context
-    # for offscreen capture; Windows CI and the EXE build still run on
-    # windows-latest in their own workflows.
+    # Mesa EGL (surfaceless, llvmpipe) provides a real desktop OpenGL 3.3
+    # core context for the capture script's offscreen render; Windows CI and
+    # the EXE build still run on windows-latest in their own workflows.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -36,9 +36,9 @@ jobs:
 
       - name: Capture GUI screenshots
         env:
-          QT_QPA_PLATFORM: xcb
+          QT_QPA_PLATFORM: offscreen
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" python scripts/capture_screenshots.py
+        run: python scripts/capture_screenshots.py
 
       - name: Commit screenshots
         run: |
