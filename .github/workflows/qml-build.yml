@@ -137,8 +137,8 @@ jobs:
 
       - name: Build Qt app (Release)
         run: |
-          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release -G Ninja
+          cmake --build build -j 6
 
       - name: Assemble portable folder
         run: |
