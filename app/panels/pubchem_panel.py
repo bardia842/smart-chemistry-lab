@@ -201,7 +201,7 @@ class PubChemPanel(QWidget):
             ("عنوان نمایشی", chem.display_title() if hasattr(chem, "display_title") else chem.name),
             ("نام", chem.name),
             ("نام آیوپاک", chem.iupac_name),
-            ("CID", chem.cid),
+            ("شناسه در PubChem (CID)", chem.cid),
             ("فرمول مولکولی", chem.molecular_formula),
             ("جرم مولی (g/mol)", _fmt(chem.molecular_weight, 4)),
             ("شماره CAS", chem.cas_number),
@@ -214,7 +214,7 @@ class PubChemPanel(QWidget):
         props = [
             ("جرم دقیق", _fmt(chem.exact_mass, 6)),
             ("جرم مونoisotopic", _fmt(chem.monoisotopic_mass, 6)),
-            ("TPSA", _fmt(chem.tpsa, 3)),
+            ("مساحت قطبی سطحی (TPSA)", _fmt(chem.tpsa, 3)),
             ("پیچیدگی", _fmt(getattr(chem, "complexity", None), 3)),
             ("بار رسمی", _fmt(chem.formal_charge, 0)),
             ("دهنده پیوند هیدروژنی", _fmt(chem.hbond_donor_count, 0)),

@@ -76,9 +76,17 @@ def seed_preview_state(window: MainWindow):
     window.pubchem_panel.set_results([chem])
     window.pubchem_panel.set_safety(chem.safety)
     try:
-        window.controller.add_material_from_chemical(chem, category="solvent")
-    except Exception:
-        pass
+        added = window.controller.add_material_from_chemical(chem, category="solvent")
+        loaded = window.controller.db.get_material(added.id) if added.id else None
+        print(
+            "[capture] seeded material:",
+            vars(added),
+            "| loaded:",
+            vars(loaded) if loaded else None,
+            flush=True,
+        )
+    except Exception as exc:
+        print(f"[capture] seed material failed: {exc!r}", flush=True)
     window.refresh_materials()
     try:
         window.controller.save_experiment("آزمایش نمایشی پیش‌نمایش")

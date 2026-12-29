@@ -119,6 +119,22 @@ class ChatMessageWidget(QWidget):
             )
         else:
             self.body_browser.setMarkdown(body or "")
+        # Grow/shrink the browser to fit the rendered content so long
+        # Markdown answers are fully visible without inner scrolling.
+        QTimer.singleShot(0, self._fit_body_height)
+
+    def _fit_body_height(self):
+        document = self.body_browser.document()
+        width = self.body_browser.viewport().width()
+        if width <= 0 or document is None:
+            return
+        document.setTextWidth(width)
+        height = int(document.size().height()) + 16
+        self.body_browser.setFixedHeight(max(28, height))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_body_height()
 
     def _copy_message(self):
         QApplication.clipboard().setText(self.plain_source or "")

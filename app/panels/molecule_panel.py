@@ -98,6 +98,7 @@ class MoleculePanel(QWidget):
         splitter.addWidget(self.image_label)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 1)
+        splitter.setSizes([980, 340])
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
