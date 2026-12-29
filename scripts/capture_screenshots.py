@@ -176,6 +176,13 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
     window.show_page(page_index, announce=False)
     window.show()
     window.raise_()
+    try:
+        # On the real Windows platform the window manager clamps a visible
+        # window to the runner's screen; forcing the geometry keeps the
+        # requested capture size (grab() renders the full widget rect).
+        window.setGeometry(-80, -80, size[0], size[1])
+    except Exception:
+        pass
     for _ in range(5):
         app.processEvents()
     window.lab_panel.scene.update()
@@ -190,7 +197,8 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
     print(
         "[capture] platform="
         f"{os.environ.get('QT_QPA_PLATFORM')} scene_prepared={getattr(scene, '_prepared', None)} "
-        f"gl_error={getattr(scene, '_gl_error', '')!r} scene_size={scene.width()}x{scene.height()}",
+        f"gl_error={getattr(scene, '_gl_error', '')!r} window_size={window.width()}x{window.height()} "
+        f"scene_size={scene.width()}x{scene.height()}",
         flush=True,
     )
     if page_index == 0:
