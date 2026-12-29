@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Smart Chemistry Lab",
+  "version": "2.0.0",
+  "identifier": "com.bardia842.smartchemistrylab",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Smart Chemistry Lab",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https://pubchem.ncbi.nlm.nih.gov; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://pubchem.ncbi.nlm.nih.gov https://api.openai.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "externalBin": ["binaries/chemistry-engine"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "publisher": "bardia842",
+    "copyright": "Copyright (c) 2026 bardia842",
+    "category": "Education",
+    "shortDescription": "Smart Chemistry Lab - virtual chemistry laboratory",
+    "longDescription": "Desktop scientific application for acid-base titration, PubChem data, molecular visualization and experiment reports.",
+    "windows": {
+      "wix": {
+        "language": "en-US"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
