@@ -38,10 +38,11 @@ Item {
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Color
             clearColor: Theme.dark ? "#0A101F" : "#E8EEF6"
-            ambientLight: DirectionalLight {
-                brightness: 0.55
-                color: "#FFFFFF"
-            }
+        }
+
+        DirectionalLight {
+            brightness: 0.55
+            color: "#FFFFFF"
         }
 
         DirectionalLight {
@@ -223,7 +224,7 @@ Item {
                     roughness: 0.08
                     metalness: 0.0
                     transmission: 0.8
-                    cullMode: Material.NoCulling
+                    cullMode: Material.DoubleSided
                 }
             }
             // beaker bottom disc
@@ -308,7 +309,7 @@ Item {
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.09
                     transmission: 0.7
-                    cullMode: Material.NoCulling
+                    cullMode: Material.DoubleSided
                 }
             }
             Model {

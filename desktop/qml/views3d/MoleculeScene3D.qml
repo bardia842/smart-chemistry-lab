@@ -68,8 +68,9 @@ Item {
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Color
             clearColor: Theme.dark ? "#0A101F" : "#E8EEF6"
-            ambientLight: DirectionalLight { brightness: 0.5 }
         }
+
+        DirectionalLight { brightness: 0.5 }
 
         DirectionalLight {
             position: Qt.vector3d(40, 80, 60)
