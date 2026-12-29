@@ -439,7 +439,7 @@ class LabSceneGLWidget(QOpenGLWidget):
                 ibo.create()
                 ibo.bind()
                 ibo.allocate(int(indices.nbytes))
-                ibo.write(0, QByteArray(indices.tobytes()))
+                ibo.write(0, QByteArray(indices.tobytes()), len(indices) * indices.dtype.itemsize)
                 self._program.enableAttributeArray(0)
                 self._program.setAttributeBuffer(0, GL.GL_FLOAT, 0, 3, 24)
                 self._program.enableAttributeArray(1)
