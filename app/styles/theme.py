@@ -136,6 +136,8 @@ QToolBox::tab {
     border: 1px solid __BORDER__;
     border-radius: 10px;
     padding: 12px;
+    min-height: 22px;
+    font-size: 11pt;
     font-weight: 800;
 }
 QToolBox::tab:selected { background: __ACTIVE__; color: __TEXT__; border-color: __ACCENT__; }

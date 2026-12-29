@@ -133,6 +133,7 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.page_stack, stretch=1)
         root_layout.addWidget(content, stretch=1)
         self.setCentralWidget(central)
+        self.statusBar().setLayoutDirection(Qt.RightToLeft)
         self.setStatusBar(QStatusBar(self))
         self._connect_signals()
         self.show_page(0, announce=False)

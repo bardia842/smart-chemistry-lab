@@ -85,14 +85,15 @@ class LabPanel(QWidget):
         self._acid_materials = []
         self._base_materials = []
         self._building = False
+        self._tab_heights_fixed = False
 
         self.toolbox = QToolBox(self)
         self.toolbox.setObjectName("controlToolbox")
 
         experiment_page = QWidget()
         experiment_layout = QVBoxLayout(experiment_page)
-        experiment_layout.setContentsMargins(8, 10, 8, 10)
-        experiment_layout.setSpacing(10)
+        experiment_layout.setContentsMargins(8, 6, 8, 6)
+        experiment_layout.setSpacing(6)
         experiment_layout.addWidget(_section_title(experiment_page, "محلول اسید در بشر"))
         acid_layout = QFormLayout()
         acid_layout.setHorizontalSpacing(10)
@@ -110,9 +111,9 @@ class LabPanel(QWidget):
         self.acid_volume_spin = _spin(self, 0.0, 1000.0, 25.0, decimals=2, step=1.0, suffix=" mL")
         self.protons_spin = _int_spin(self, 1, 4, 1)
         self.ka1_edit = QLineEdit()
-        self.ka1_edit.setPlaceholderText("Ka1 مثل 1.8e-5")
+        self.ka1_edit.setPlaceholderText("1.8e-5")
         self.ka2_edit = QLineEdit()
-        self.ka2_edit.setPlaceholderText("Ka2 اسید چندپروتونه (اختیاری)")
+        self.ka2_edit.setPlaceholderText("تنها برای اسید چندپروتونه")
         acid_layout.addRow("ماده ذخیره‌شده", self.acid_material_combo)
         acid_layout.addRow("نام اسید", self.acid_name_edit)
         acid_layout.addRow("نوع اسید", self.acid_kind_combo)
@@ -137,7 +138,7 @@ class LabPanel(QWidget):
         self.base_conc_spin = _spin(self, 0.0, 10.0, 0.1, decimals=6, step=0.01)
         self.hydroxide_spin = _int_spin(self, 1, 3, 1)
         self.kb_edit = QLineEdit()
-        self.kb_edit.setPlaceholderText("Kb مثل 1.8e-5")
+        self.kb_edit.setPlaceholderText("1.8e-5")
         base_layout.addRow("ماده ذخیره‌شده", self.base_material_combo)
         base_layout.addRow("نام باز", self.base_name_edit)
         base_layout.addRow("نوع باز", self.base_kind_combo)
@@ -150,8 +151,8 @@ class LabPanel(QWidget):
 
         add_page = QWidget()
         add_layout = QVBoxLayout(add_page)
-        add_layout.setContentsMargins(8, 10, 8, 10)
-        add_layout.setSpacing(10)
+        add_layout.setContentsMargins(8, 6, 8, 6)
+        add_layout.setSpacing(6)
         add_layout.addWidget(_section_title(add_page, "افزودن محلول از بورت"))
         add_form = QFormLayout()
         add_form.setHorizontalSpacing(10)
@@ -188,8 +189,8 @@ class LabPanel(QWidget):
 
         equip_page = QWidget()
         equip_layout = QVBoxLayout(equip_page)
-        equip_layout.setContentsMargins(8, 10, 8, 10)
-        equip_layout.setSpacing(10)
+        equip_layout.setContentsMargins(8, 6, 8, 6)
+        equip_layout.setSpacing(6)
         equip_layout.addWidget(_section_title(equip_page, "شناساگر و تجهیزات"))
         equip_form = QFormLayout()
         equip_form.setHorizontalSpacing(10)
@@ -315,6 +316,17 @@ class LabPanel(QWidget):
         self.chart.apply_mode(bool(dark))
         if hasattr(self.scene, "set_theme_mode"):
             self.scene.set_theme_mode(bool(dark))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # QToolBox tab buttons are created during polish (on first show) and
+        # sized from style metrics, which clip tall Vazirmatn glyphs; once
+        # they exist, enforce a readable minimum height.
+        if not self._tab_heights_fixed:
+            self._tab_heights_fixed = True
+            for child in self.toolbox.findChildren(QWidget):
+                if child.metaObject().className() == "QToolBoxButton":
+                    child.setMinimumHeight(40)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

@@ -1,7 +1,7 @@
 import math
 
 import numpy as np
-from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QMatrix4x4, QPainter, QSurfaceFormat, QVector3D, QVector4D
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
@@ -433,13 +433,11 @@ class LabSceneGLWidget(QOpenGLWidget):
                 vbo = QOpenGLBuffer(QOpenGLBuffer.VertexBuffer)
                 vbo.create()
                 vbo.bind()
-                vbo.allocate(int(verts.nbytes))
-                vbo.write(0, QByteArray(verts.tobytes()), len(verts) * verts.dtype.itemsize)
+                vbo.allocate(verts.tobytes(), int(verts.nbytes))
                 ibo = QOpenGLBuffer(QOpenGLBuffer.IndexBuffer)
                 ibo.create()
                 ibo.bind()
-                ibo.allocate(int(indices.nbytes))
-                ibo.write(0, QByteArray(indices.tobytes()), len(indices) * indices.dtype.itemsize)
+                ibo.allocate(indices.tobytes(), int(indices.nbytes))
                 self._program.enableAttributeArray(0)
                 self._program.setAttributeBuffer(0, GL.GL_FLOAT, 0, 3, 24)
                 self._program.enableAttributeArray(1)
@@ -475,7 +473,10 @@ class LabSceneGLWidget(QOpenGLWidget):
         aspect = width / height
         az = math.radians(self.azimuth)
         el = math.radians(max(-5.0, min(70.0, self.elevation)))
-        eye = self.target + self.distance * np.array(
+        # Compensate for very wide viewports so the apparatus fills the frame
+        # instead of leaving large empty side margins.
+        dist = self.distance * min(1.0, max(0.78, 2.2 / aspect))
+        eye = self.target + dist * np.array(
             [math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)]
         )
         self._eye = eye
