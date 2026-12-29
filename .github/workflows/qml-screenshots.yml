@@ -78,7 +78,7 @@ jobs:
 
       - name: Assemble runnable folder
         run: |
-          cmake --install build --prefix dist
+          cmake --install build --prefix "$PWD/dist"
           cp dist-engine/chemistry-engine dist/bin/
           ls -la dist/bin
 

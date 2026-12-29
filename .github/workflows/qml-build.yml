@@ -74,7 +74,7 @@ jobs:
       - name: Assemble portable folder
         shell: bash
         run: |
-          cmake --install build --config Release --prefix dist
+          cmake --install build --config Release --prefix "$PWD/dist"
           cp dist-engine/chemistry-engine.exe dist/bin/
           ls dist/bin
 
@@ -142,7 +142,7 @@ jobs:
 
       - name: Assemble portable folder
         run: |
-          cmake --install build --prefix dist
+          cmake --install build --prefix "$PWD/dist"
           cp dist-engine/chemistry-engine dist/bin/
           QT_QPA_PLATFORM=offscreen ./dist/bin/SmartChemistryLab --help || true
           ./dist/bin/chemistry-engine --smoke --db dist/bin/smoke.db
