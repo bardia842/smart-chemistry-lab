@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QSplitter, QTextEdit, QVBoxLayout, QWidget,
@@ -53,6 +53,7 @@ class PubChemPanel(QWidget):
         self.results_list.currentItemChanged.connect(self._on_result_changed)
         self.details_edit = QTextEdit()
         self.details_edit.setReadOnly(True)
+        self.details_edit.setAlignment(Qt.AlignRight)
         self.safety_edit = QTextEdit()
         self.safety_edit.setReadOnly(True)
         self.safety_edit.setPlaceholderText("اطلاعات ایمنی پس از درخواست از PubChem PUG View اینجا نمایش داده می‌شود.")

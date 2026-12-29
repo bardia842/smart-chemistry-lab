@@ -275,6 +275,9 @@ class LabPanel(QWidget):
         display_splitter.setStretchFactor(0, 3)
         display_splitter.setStretchFactor(1, 2)
         display_splitter.setSizes([360, 290])
+        scene_card.setMinimumHeight(200)
+        scene_card.setMaximumHeight(100000)
+        chart_card.setMinimumHeight(160)
 
         display = QWidget(self)
         display_layout = QVBoxLayout(display)
@@ -291,6 +294,8 @@ class LabPanel(QWidget):
         main_splitter.setStretchFactor(1, 1)
         main_splitter.setSizes([366, 980])
         main_splitter.setChildrenCollapsible(False)
+        self._main_splitter = main_splitter
+        self._display_splitter = display_splitter
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -300,6 +305,19 @@ class LabPanel(QWidget):
         self.chart.apply_mode(bool(dark))
         if hasattr(self.scene, "set_theme_mode"):
             self.scene.set_theme_mode(bool(dark))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.width()
+        if hasattr(self, "_main_splitter"):
+            if width < 1280:
+                self._main_splitter.setSizes([320, max(420, width - 320)])
+            else:
+                self._main_splitter.setSizes([366, max(600, width - 366)])
+        if hasattr(self, "_display_splitter"):
+            height = max(self.height() - 150, 360)
+            scene_h = int(height * 0.54)
+            self._display_splitter.setSizes([scene_h, max(160, height - scene_h)])
 
     def _emit_equipment(self):
         if not self._building:
@@ -422,7 +440,9 @@ class LabPanel(QWidget):
         color = str(state.get("liquid_color") or "#38BDF8")
         self.color_preview.setStyleSheet(f"background-color: {color}; border-radius: 9px; padding: 6px 10px; font-weight: 700;")
         self.color_preview.setText(f"رنگ محلول با شناساگر: {color}")
-        self.scene.set_state(state)
+        scene_state = dict(state)
+        scene_state["pH_text"] = f"pH {ph:.2f}"
+        self.scene.set_state(scene_state)
 
     def set_curve(self, curve: dict, state: dict = None):
         state = state or {}

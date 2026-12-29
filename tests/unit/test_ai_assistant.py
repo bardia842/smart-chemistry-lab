@@ -109,6 +109,15 @@ def test_guest_provider_reconstructs_patch_append_frames():
     assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
 
 
+def test_guest_provider_reconstructs_mixed_frame_shapes():
+    frames = [
+        "unexpected-string-frame",
+        {"message": "plain-string-message", "text": "Hello "},
+        {"o": "append", "p": "/message/content/parts/0", "v": "world"},
+    ]
+    assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
+
+
 class _FakeResponse:
     def __init__(self, status_code=200, payload=None, lines=None):
         self.status_code = status_code

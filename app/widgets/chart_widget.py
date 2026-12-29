@@ -135,15 +135,14 @@ class ChartWidget(QWidget):
             self.plot_widget.setXRange(0, max_x * 1.06 if max_x > 0 else 1)
         self.plot_widget.setYRange(0, 14)
         if self._volumes:
-            legend = getattr(plot_item, "legend", None)
-            if legend is None:
+            legend_item = getattr(plot_item, "legend", None)
+            if legend_item is not None:
                 try:
-                    legend = plot_item.addLegend(offset=(-12, 12))
+                    plot_item.removeItem(legend_item)
                 except Exception:
-                    legend = None
-            if legend is not None:
+                    pass
                 try:
-                    legend.setLabelTextColor(colors["text"])
+                    plot_item.legend = None
                 except Exception:
                     pass
 

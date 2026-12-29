@@ -257,12 +257,17 @@ class GuestChatGPTProvider(AIProvider):
         for frame in frames:
             if not isinstance(frame, dict):
                 continue
-            ftype = frame.get("type") or frame.get("message", {}).get("status")
+            message_obj = frame.get("message") if isinstance(frame.get("message"), dict) else {}
+            ftype = frame.get("type") or message_obj.get("status")
+            content_obj = message_obj.get("content") if isinstance(message_obj.get("content"), dict) else {}
+            message_parts = content_obj.get("parts") or [None]
+            top_content = frame.get("content") if isinstance(frame.get("content"), dict) else {}
+            top_parts = top_content.get("parts") or [None]
             content = (
                 frame.get("text")
                 or frame.get("delta")
-                or frame.get("message", {}).get("content", {}).get("parts", [None])[0]
-                or frame.get("content", {}).get("parts", [None])[0]
+                or message_parts[0]
+                or top_parts[0]
                 or frame.get("v")
             )
             if not isinstance(content, str) or not content:
@@ -302,10 +307,13 @@ class GuestChatGPTProvider(AIProvider):
                 frame = json.loads(data)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(frame, dict):
+                continue
             conv = frame.get("conversation_id")
             if conv:
                 new_conv_id = conv
-            parent = frame.get("message", {}).get("id") or frame.get("message_id")
+            message_obj = frame.get("message") if isinstance(frame.get("message"), dict) else {}
+            parent = message_obj.get("id") or frame.get("message_id")
             if parent:
                 new_parent = parent
             frames.append(frame)

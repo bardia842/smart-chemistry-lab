@@ -1,13 +1,17 @@
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform.startswith("win"):
+    os.environ.pop("QT_QPA_PLATFORM", None)
+else:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QFontDatabase, QPainter
@@ -114,6 +118,7 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
     window.lab_panel.scene.update()
     for _ in range(3):
         app.processEvents()
+    time.sleep(0.7 if sys.platform.startswith("win") else 0.1)
     path.parent.mkdir(parents=True, exist_ok=True)
     pixmap = window.grab()
     try:
