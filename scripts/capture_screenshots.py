@@ -128,7 +128,8 @@ def _render_scene_offscreen_gl(scene):
     image. The scene's GL state is reset afterwards so normal widget painting
     (the painter fallback) keeps working for the remaining captures.
     """
-    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QOpenGLFramebufferObject, QSurfaceFormat
+    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QSurfaceFormat
+    from PySide6.QtOpenGL import QOpenGLFramebufferObject
 
     fmt = QSurfaceFormat()
     fmt.setVersion(3, 3)

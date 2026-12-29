@@ -280,9 +280,12 @@ class GuestChatGPTProvider(AIProvider):
             nonlocal text, message_state
             if isinstance(msg, dict) and msg:
                 message_state = msg
-                part0 = GuestChatGPTProvider._parts0_from_message(msg)
-                if part0:
-                    text = part0
+                author = msg.get("author")
+                role = author.get("role") if isinstance(author, dict) else None
+                if role in (None, "assistant"):
+                    part0 = GuestChatGPTProvider._parts0_from_message(msg)
+                    if part0:
+                        text = part0
 
         def apply(item):
             nonlocal text, message_state
@@ -291,7 +294,10 @@ class GuestChatGPTProvider(AIProvider):
             op = item.get("o")
             path = item.get("p", "") or ""
             value = item.get("v")
-            if op == "patch" and isinstance(value, list):
+            if isinstance(value, dict) and isinstance(value.get("message"), dict):
+                set_from_message(value["message"])
+                return
+            if isinstance(value, list) and op in (None, "patch"):
                 for sub in value:
                     apply(sub)
                 return
@@ -340,7 +346,12 @@ class GuestChatGPTProvider(AIProvider):
 
         for frame in frames or []:
             apply(frame)
-        return text.strip(), message_state
+        clean = text.strip()
+        if clean.startswith("<escape>"):
+            clean = clean[len("<escape>"):]
+        if clean.endswith("</escape>"):
+            clean = clean[: -len("</escape>")]
+        return clean.strip(), message_state
 
     @staticmethod
     def _reconstruct(frames):

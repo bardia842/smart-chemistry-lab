@@ -129,6 +129,20 @@ def test_guest_provider_reconstructs_mixed_frame_shapes():
     assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
 
 
+def test_guest_provider_handles_bare_patch_lists_and_escape_wrapper():
+    frames = [
+        {"v": {"message": {"id": "u1", "author": {"role": "user"}, "content": {"parts": ["prompt echo"]}}}, "c": "x"},
+        {"v": {"message": {"id": "a1", "author": {"role": "assistant"}, "content": {"parts": ["<escape>"]}}}, "c": "x"},
+        {"o": "patch", "v": [{"o": "append", "p": "/message/content/parts/0", "v": "Hello "}]},
+        {"v": [
+            {"o": "append", "p": "/message/content/parts/0", "v": "world"},
+            {"o": "append", "p": "/message/metadata/model_dil_v2/code", "v": "DIL junk"},
+        ]},
+        {"v": [{"o": "append", "p": "/message/content/parts/0", "v": "</escape>"}]},
+    ]
+    assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
+
+
 def test_assistant_safe_parse_ignores_trailing_junk():
     text = '{"topic": "acid_base_neutralization", "status": "complete"}DIL.render(junk)'
     assert Assistant._safe_parse(text) == {"topic": "acid_base_neutralization", "status": "complete"}
