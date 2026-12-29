@@ -328,12 +328,24 @@ class LabSceneGLWidget(QOpenGLWidget):
             return
         self._gl_error = ""
         try:
+            from PySide6.QtGui import QOpenGLContext
             from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
 
+            current = QOpenGLContext.currentContext()
+            is_es = bool(current is not None and current.isOpenGLES())
+
+            def _adapt(source):
+                body = "\n".join(
+                    line for line in source.splitlines() if not line.strip().startswith("#version")
+                )
+                if is_es:
+                    return "#version 300 es\nprecision highp float;\n" + body
+                return "#version 330 core\n" + body
+
             self._program = QOpenGLShaderProgram(self)
-            if not self._program.addShaderFromSourceCode(QOpenGLShader.Vertex, _VERT):
+            if not self._program.addShaderFromSourceCode(QOpenGLShader.Vertex, _adapt(_VERT)):
                 raise RuntimeError(self._program.log())
-            if not self._program.addShaderFromSourceCode(QOpenGLShader.Fragment, _FRAG):
+            if not self._program.addShaderFromSourceCode(QOpenGLShader.Fragment, _adapt(_FRAG)):
                 raise RuntimeError(self._program.log())
             if not self._program.link():
                 raise RuntimeError(self._program.log())
