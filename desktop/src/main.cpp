@@ -3,6 +3,7 @@
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QDebug>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QImage>
@@ -114,11 +115,25 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
 
-    const QUrl url(QStringLiteral("qrc:/SmartChemistryLab/Main.qml"));
+    // The QML module files keep their source-relative path below the module
+    // URI directory (e.g. /qt/qml/SmartChemistryLab/qml/Main.qml). Try the
+    // known candidates so startup is robust across Qt resource layouts.
+    const QStringList urlCandidates = {
+        QStringLiteral("qrc:/qt/qml/SmartChemistryLab/qml/Main.qml"),
+        QStringLiteral("qrc:/qt/qml/SmartChemistryLab/Main.qml"),
+        QStringLiteral("qrc:/SmartChemistryLab/qml/Main.qml"),
+        QStringLiteral("qrc:/SmartChemistryLab/Main.qml"),
+    };
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         []() { QCoreApplication::exit(-1); }, Qt::QueuedConnection);
-    engine.load(url);
+    for (const QString &candidate : urlCandidates) {
+        engine.load(QUrl(candidate));
+        if (!engine.rootObjects().isEmpty()) {
+            qDebug() << "Loaded QML from" << candidate;
+            break;
+        }
+    }
 
     if (engine.rootObjects().isEmpty())
         return -1;
