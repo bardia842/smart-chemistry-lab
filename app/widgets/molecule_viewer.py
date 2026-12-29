@@ -19,6 +19,7 @@ def _qcolor(rgb, alpha=255):
 
 class MoleculeViewer(QWidget):
     atom_selected = Signal(str)
+    atom_selected_detail = Signal(dict)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -27,6 +28,10 @@ class MoleculeViewer(QWidget):
         self.rot_x = -0.45
         self.rot_y = 0.65
         self.zoom = 1.0
+        self.pan_x = 0.0
+        self.pan_y = 0.0
+        self.background_mode = "theme"  # theme | dark | light | transparent
+        self._panning = False
         self.selected_index = None
         self._dragging = False
         self._last_pos = QPoint()
@@ -49,6 +54,25 @@ class MoleculeViewer(QWidget):
         self.rot_x = -0.45
         self.rot_y = 0.65
         self.zoom = 1.0
+        self.pan_x = 0.0
+        self.pan_y = 0.0
+        self.update()
+
+    def set_background(self, mode: str):
+        self.background_mode = mode if mode in ("theme", "dark", "light", "transparent") else "theme"
+        self.update()
+
+    def set_camera_preset(self, preset: str):
+        presets = {
+            "default": (-0.45, 0.65, 1.0),
+            "front": (0.0, 0.0, 1.0),
+            "top": (-1.45, 0.0, 1.0),
+            "side": (0.0, 1.57, 1.0),
+            "back": (0.0, 3.14, 1.0),
+        }
+        rot_x, rot_y, zoom = presets.get(preset, presets["default"])
+        self.rot_x, self.rot_y, self.zoom = rot_x, rot_y, zoom
+        self.pan_x = self.pan_y = 0.0
         self.update()
 
     def _rotate(self, x, y, z):
@@ -94,14 +118,21 @@ class MoleculeViewer(QWidget):
         painter.setRenderHint(QPainter.Antialiasing, True)
         w, h = max(1, self.width()), max(1, self.height())
         gradient = QLinearGradient(0, 0, w, h)
-        is_dark = self.palette().color(self.backgroundRole()).lightness() < 128
-        if is_dark:
-            gradient.setColorAt(0.0, QColor("#0b1220"))
-            gradient.setColorAt(1.0, QColor("#17233c"))
-        else:
-            gradient.setColorAt(0.0, QColor("#f8fbff"))
-            gradient.setColorAt(1.0, QColor("#dbeafe"))
-        painter.fillRect(self.rect(), gradient)
+        mode = self.background_mode
+        if mode != "transparent":
+            if mode == "dark":
+                is_dark = True
+            elif mode == "light":
+                is_dark = False
+            else:
+                is_dark = self.palette().color(self.backgroundRole()).lightness() < 128
+            if is_dark:
+                gradient.setColorAt(0.0, QColor("#0b1220"))
+                gradient.setColorAt(1.0, QColor("#17233c"))
+            else:
+                gradient.setColorAt(0.0, QColor("#f8fbff"))
+                gradient.setColorAt(1.0, QColor("#dbeafe"))
+            painter.fillRect(self.rect(), gradient)
         if self.molecule is None or not self.molecule.atoms:
             painter.setPen(QColor("#94a3b8"))
             painter.setFont(QFont(FONT_FAMILY, 13))

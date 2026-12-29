@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication
 
 from app.main_window import MainWindow
 from app.styles.theme import apply_theme
+from app.widgets import animations as animations_module
 from modules.chemical_database.models import Chemical
 from modules.visualization.molecular_view import Atom, Bond, Molecule
 
@@ -79,7 +80,14 @@ def seed_preview_state(window: MainWindow):
     except Exception:
         pass
     window.refresh_materials()
-    window.molecule_panel.set_molecule(demo_molecule(), "مولکول نمایشی — پیش‌نمایش رابط کاربری")
+    try:
+        window.controller.save_experiment("آزمایش نمایشی پیش‌نمایش")
+    except Exception:
+        pass
+    window.molecule_panel.set_molecule(
+        demo_molecule(), "مولکول نمایشی — پیش‌نمایش رابط کاربری",
+        formula="CH4O", cid=887,
+    )
     window.ai_panel.append_user("واکنش را با معادله موازنه‌شده توضیح بده")
     window.ai_panel.append_result(
         {
@@ -204,7 +212,7 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
         f"scene_size={scene.width()}x{scene.height()}",
         flush=True,
     )
-    if page_index == 0:
+    if page_index == 1:
         origin = scene.mapTo(window, QPoint(0, 0))
         composited = False
         for attempt in range(3):
@@ -257,6 +265,7 @@ def main():
     except Exception:
         pass
     app.setApplicationName("Smart Chemistry Lab")
+    animations_module.set_enabled(False)
     apply_theme(app, "dark")
     families = QFontDatabase.families()
     if "Vazirmatn" not in families:

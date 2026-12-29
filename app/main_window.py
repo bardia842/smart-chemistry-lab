@@ -349,7 +349,8 @@ class MainWindow(QMainWindow):
             self.sidebar_toggle.setText("›" if collapsed else "‹")
 
         animations_module.animate_fixed_width(self.sidebar, target, on_done=_apply_texts)
-        _apply_texts() if not animations_module.is_enabled() else None
+        if not animations_module.is_enabled():
+            _apply_texts()
 
     def _build_header(self) -> QWidget:
         header = QFrame(self)
