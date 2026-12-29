@@ -72,8 +72,6 @@ public:
     QJsonObject dashboard() const { return m_dashboard; }
 
     void setDark(bool dark);
-    void setLocale(const QString &locale);
-    void setFontScale(double fontScale);
     bool dark() const { return m_dark; }
     QString locale() const { return m_locale; }
     void setLocale(const QString &locale);
