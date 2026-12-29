@@ -469,9 +469,15 @@ ApplicationWindow {
     }
 
     // Page components
-    Component { id: dashboardComponent; DashboardPage {} }
+    Component { id: dashboardComponent; DashboardPage { onNavigate: function(page) { window.showPageByName(page) } } }
     Component { id: labComponent; LabPage {} }
-    Component { id: pubchemComponent; PubChemPage { onViewMolecule: function(identifier, inputType) { window.showPageByName("molecule") } } }
+    Component { id: pubchemComponent; PubChemPage { onViewMolecule: function(identifier, inputType) {
+        window.showPageByName("molecule")
+        Qt.callLater(function() {
+            if (moleculeLoader.item && moleculeLoader.item.loadCompound)
+                moleculeLoader.item.loadCompound(identifier, inputType)
+        })
+    } } }
     Component { id: materialsComponent; MaterialsPage {} }
     Component { id: moleculeComponent; MoleculePage {} }
     Component { id: assistantComponent; AssistantPage {} }

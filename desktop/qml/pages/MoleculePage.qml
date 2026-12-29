@@ -21,6 +21,21 @@ Item {
         return (v === undefined || v === null || v === "") ? "—" : String(v)
     }
 
+    function loadCompound(idText, typeText) {
+        if (!idText)
+            return
+        identifier = idText
+        inputType = typeText || "cid"
+        molIdField.text = idText
+        var idx = molTypeCombo.indexOfValue(inputType)
+        if (idx >= 0)
+            molTypeCombo.currentIndex = idx
+        if (bridge) {
+            bridge.fetchMolecule(identifier, inputType)
+            bridge.fetchImage2d(identifier, inputType)
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: Theme.spLg

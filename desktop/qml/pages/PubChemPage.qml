@@ -54,7 +54,6 @@ Item {
                         Layout.fillWidth: true
                         label: Theme.tr("Name, formula, SMILES or CID", "نام، فرمول، SMILES یا CID")
                         placeholderText: Theme.tr("e.g. methanol, C6H12O6, 887", "مثلاً متانول، C6H12O6، 887")
-                        onEdited: if (event) {}
                     }
 
                     AppComboBox {

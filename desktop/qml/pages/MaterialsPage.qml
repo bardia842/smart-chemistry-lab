@@ -66,7 +66,7 @@ Item {
                     id: filterField
                     Layout.preferredWidth: 220
                     placeholderText: Theme.t("search")
-                    onTextEdited: root.filterText = text
+                    onEdited: root.filterText = text
                 }
 
                 AppButton {
