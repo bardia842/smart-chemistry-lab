@@ -334,21 +334,33 @@ class LabSceneGLWidget(QOpenGLWidget):
             current = QOpenGLContext.currentContext()
             is_es = bool(current is not None and current.isOpenGLES())
 
-            def _adapt(source):
+            def _adapt(source, es):
                 body = "\n".join(
                     line for line in source.splitlines() if not line.strip().startswith("#version")
                 )
-                if is_es:
+                if es:
                     return "#version 300 es\nprecision highp float;\n" + body
                 return "#version 330 core\n" + body
 
-            self._program = QOpenGLShaderProgram(self)
-            if not self._program.addShaderFromSourceCode(QOpenGLShader.Vertex, _adapt(_VERT)):
-                raise RuntimeError(self._program.log())
-            if not self._program.addShaderFromSourceCode(QOpenGLShader.Fragment, _adapt(_FRAG)):
-                raise RuntimeError(self._program.log())
-            if not self._program.link():
-                raise RuntimeError(self._program.log())
+            # Some platforms (ANGLE on Windows) report a desktop context while
+            # only accepting GLSL ES shaders, so try the detected dialect first
+            # and fall back to the other one if compilation/link fails.
+            candidates = [True, False] if is_es else [False, True]
+            self._program = None
+            last_log = ""
+            for es in candidates:
+                program = QOpenGLShaderProgram(self)
+                ok = program.addShaderFromSourceCode(QOpenGLShader.Vertex, _adapt(_VERT, es))
+                ok = ok and program.addShaderFromSourceCode(QOpenGLShader.Fragment, _adapt(_FRAG, es))
+                ok = ok and program.link()
+                if ok:
+                    self._program = program
+                    break
+                last_log = program.log()
+                program.setParent(None)
+                program.deleteLater()
+            if self._program is None:
+                raise RuntimeError(last_log or "shader compilation failed")
             for name, (verts, indices) in self._mesh_data.items():
                 vao = QOpenGLVertexArrayObject()
                 vao.create()
