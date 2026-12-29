@@ -138,8 +138,7 @@ Item {
         ShapePath {
             id: fillPath
             strokeWidth: 0
-            fillColor: Theme.primary
-            opacity: 0.12
+            fillColor: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12)
         }
     }
 
