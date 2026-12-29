@@ -113,8 +113,9 @@ class MoleculeViewer(QWidget):
             return
         projected = self._project_all(w, h)
         by_index = self._project_map(projected)
-        painter.setPen(QPen(QColor(226, 232, 240, 210), 3 if self.style != "space_filling" else 1))
-        painter.setCapStyle(Qt.RoundCap)
+        bond_pen = QPen(QColor(226, 232, 240, 210), 3 if self.style != "space_filling" else 1)
+        bond_pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(bond_pen)
         for bond in self.molecule.bonds:
             a = by_index.get(bond.a)
             b = by_index.get(bond.b)
