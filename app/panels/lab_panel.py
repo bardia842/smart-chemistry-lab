@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QScrollArea, QSpinBox, QSplitter, QVBoxLayout, QWidget,
@@ -180,7 +180,7 @@ class LabPanel(QWidget):
         self.status_label = QLabel("آماده شروع آزمایش")
         self.color_preview = QLabel("رنگ محلول")
         self.color_preview.setMinimumHeight(28)
-        self.color_preview.setAlignment(1)
+        self.color_preview.setAlignment(Qt.AlignCenter)
         stats_layout = QVBoxLayout()
         stats_layout.addWidget(self.ph_label)
         stats_layout.addWidget(self.added_label)
