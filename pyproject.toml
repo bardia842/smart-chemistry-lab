@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smart-chemistry-lab"
+version = "1.0.0"
+description = "Smart Chemistry Lab - آزمایشگاه مجازی هوشمند شیمی: شبیه‌ساز علمی اسید و باز، نمایش سه‌بعدی مولکول‌ها، موتور محاسبات شیمی و دستیار هوش مصنوعی مبتنی بر PubChem"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "bardia842" }]
+keywords = ["chemistry", "simulation", "titration", "ph", "pubchem", "education", "qt", "pyside6"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+
+dependencies = [
+    "PySide6>=6.6.0",
+    "requests>=2.31.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "sympy>=1.12.0",
+    "pandas>=2.1.0",
+    "matplotlib>=3.8.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "pytest-qt>=4.4.0", "hypothesis>=6.100.0"]
+build = ["PyInstaller>=6.0.0"]
+
+[project.scripts]
+smart-chemistry-lab = "app.main_window:main"
+
+[tool.setuptools]
+packages = [
+    "app",
+    "app.controllers",
+    "app.panels",
+    "app.styles",
+    "app.widgets",
+    "modules",
+    "modules.chemical_database",
+    "modules.chemistry_engine",
+    "modules.virtual_lab",
+    "modules.visualization",
+    "modules.ai_assistant",
+    "modules.safety",
+    "modules.reporting",
+    "database",
+    "tests",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra"
+pythonpath = ["."]
