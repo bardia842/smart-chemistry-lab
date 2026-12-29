@@ -18,6 +18,11 @@ AppBridge::AppBridge(QObject *parent)
     });
 }
 
+void AppBridge::startEngine()
+{
+    m_engine->startEngine();
+}
+
 void AppBridge::setSettings(const QSettings &settings)
 {
     m_dark = settings.value(QStringLiteral("ui/dark"), true).toBool();

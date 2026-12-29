@@ -113,6 +113,11 @@ jobs:
           arch: linux_gcc_64
           modules: qtquick3d qtshadertools
 
+      - name: Install Linux build headers (EGL/GL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1-mesa-dev libgl-dev libvulkan-dev
+
       - name: Install engine dependencies
         run: |
           python -m pip install --upgrade pip
