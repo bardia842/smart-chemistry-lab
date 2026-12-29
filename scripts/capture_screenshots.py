@@ -247,7 +247,12 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
 
 
 def main():
+    print(f"[capture] starting platform_env={os.environ.get('QT_QPA_PLATFORM')!r}", flush=True)
     app = QApplication(sys.argv)
+    try:
+        print(f"[capture] QApplication created platform={app.platformName()!r}", flush=True)
+    except Exception:
+        pass
     app.setApplicationName("Smart Chemistry Lab")
     apply_theme(app, "dark")
     families = QFontDatabase.families()
