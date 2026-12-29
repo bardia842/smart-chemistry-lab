@@ -77,7 +77,6 @@ Item {
             eulerRotation: Qt.vector3d(-40, 30, 0)
             brightness: 1.2
             castsShadow: true
-            shadowMapQuality: Light.ShadowMapQualityHigh
         }
         DirectionalLight {
             position: Qt.vector3d(-60, 10, -40)
@@ -182,23 +181,24 @@ Item {
             }
         }
 
-        PerspectiveCamera {
-            id: molCamera
-            position: Qt.vector3d(0, 6, 42)
+        Node {
+            id: molOrigin
             eulerRotation: Qt.vector3d(-12, 0, 0)
-            clipNear: 0.1
-            clipFar: 500
+
+            PerspectiveCamera {
+                id: molCamera
+                z: 42
+                clipNear: 0.1
+                clipFar: 500
+            }
         }
 
         OrbitCameraController {
             anchors.fill: parent
+            origin: molOrigin
             camera: molCamera
-            panSpeed: 0.6
-            rotateSpeed: 0.45
-            zoomSpeed: 0.12
             xSpeed: 220
             ySpeed: 220
-            smoothEnabled: true
         }
     }
 
@@ -221,14 +221,11 @@ Item {
         } else if (name === "stick") {
             mode = "stick"
         } else if (name === "front") {
-            molCamera.position = Qt.vector3d(0, 4, 42)
-            molCamera.eulerRotation = Qt.vector3d(-8, 0, 0)
+            molOrigin.eulerRotation = Qt.vector3d(-8, 0, 0)
         } else if (name === "top") {
-            molCamera.position = Qt.vector3d(0, 44, 6)
-            molCamera.eulerRotation = Qt.vector3d(-78, 0, 0)
+            molOrigin.eulerRotation = Qt.vector3d(-78, 0, 0)
         } else if (name === "side") {
-            molCamera.position = Qt.vector3d(42, 5, 0)
-            molCamera.eulerRotation = Qt.vector3d(-10, 90, 0)
+            molOrigin.eulerRotation = Qt.vector3d(-10, 90, 0)
         }
     }
 }

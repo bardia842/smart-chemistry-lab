@@ -49,7 +49,6 @@ Item {
             position: Qt.vector3d(60, 120, 70)
             eulerRotation: Qt.vector3d(-45, 35, 0)
             castsShadow: true
-            shadowMapQuality: Light.ShadowMapQualityHigh
             brightness: 1.15
             color: "#FFFFFF"
         }
@@ -464,24 +463,26 @@ Item {
             }
         }
 
-        PerspectiveCamera {
-            id: orbitCamera
-            position: Qt.vector3d(34, 26, 48)
+        Node {
+            id: cameraOrigin
+            position: Qt.vector3d(0, 10, 0)
             eulerRotation: Qt.vector3d(-24, 32, 0)
-            clipNear: 0.1
-            clipFar: 500
+
+            PerspectiveCamera {
+                id: orbitCamera
+                z: 68
+                clipNear: 0.1
+                clipFar: 500
+            }
         }
 
         OrbitCameraController {
             id: orbitController
             anchors.fill: parent
+            origin: cameraOrigin
             camera: orbitCamera
-            panSpeed: 0.6
-            rotateSpeed: 0.45
-            zoomSpeed: 0.12
             xSpeed: 220
             ySpeed: 220
-            smoothEnabled: true
         }
     }
 
@@ -538,18 +539,15 @@ Item {
     }
 
     function applyPreset(name) {
+        orbitCamera.z = 68
         if (name === "front") {
-            orbitCamera.position = Qt.vector3d(0, 14, 62)
-            orbitCamera.eulerRotation = Qt.vector3d(-12, 0, 0)
+            cameraOrigin.eulerRotation = Qt.vector3d(-12, 0, 0)
         } else if (name === "top") {
-            orbitCamera.position = Qt.vector3d(0, 68, 10)
-            orbitCamera.eulerRotation = Qt.vector3d(-72, 0, 0)
+            cameraOrigin.eulerRotation = Qt.vector3d(-78, 0, 0)
         } else if (name === "side") {
-            orbitCamera.position = Qt.vector3d(62, 16, 0)
-            orbitCamera.eulerRotation = Qt.vector3d(-14, 90, 0)
+            cameraOrigin.eulerRotation = Qt.vector3d(-14, 90, 0)
         } else {
-            orbitCamera.position = Qt.vector3d(34, 26, 48)
-            orbitCamera.eulerRotation = Qt.vector3d(-24, 32, 0)
+            cameraOrigin.eulerRotation = Qt.vector3d(-24, 32, 0)
         }
     }
 }
