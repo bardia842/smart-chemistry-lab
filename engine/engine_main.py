@@ -953,6 +953,14 @@ class Engine:
 def serve(engine: Engine, instream=None, outstream=None):
     instream = instream or sys.stdin
     outstream = outstream or sys.stdout
+    # The JSON-lines protocol is UTF-8, but on Windows a piped stdio defaults
+    # to cp1252: writing a Persian response then kills the engine with
+    # UnicodeEncodeError mid-stream. Force UTF-8 on both ends.
+    for _stream in (instream, outstream):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     for line in instream:
         line = line.strip()
         if not line:

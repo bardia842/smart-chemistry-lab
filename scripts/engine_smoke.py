@@ -6,6 +6,7 @@ dashboard failure is caught before packaging, instead of on a user's laptop.
 Usage: python scripts/engine_smoke.py <engine-executable> [extra engine args...]
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,11 @@ from pathlib import Path
 
 
 def main() -> int:
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     if len(sys.argv) < 2:
         print("usage: engine_smoke.py <engine-executable>", file=sys.stderr)
         return 2
@@ -34,11 +40,15 @@ def main() -> int:
         {"id": 4, "method": "dashboard", "params": {}},
     ]
     payload = "\n".join(json.dumps(r, ensure_ascii=False) for r in requests) + "\n"
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
     proc = subprocess.run(
         [exe, *extra, "--db", db_path],
         input=payload,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
         timeout=180,
     )
     if proc.returncode != 0:

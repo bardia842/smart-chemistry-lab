@@ -198,3 +198,15 @@ data (the exact query that hung in v2.3.0), Dashboard shows live pH 1.000 +
 scene renders. Screenshots: `docs/screenshots/v233_01…06`. Rust changes are
 compiled by the Windows CI (sandbox rustc 1.85 < required 1.92); the CI run also
 executes the new JSON-lines smoke against the bundled exe.
+
+### Addendum — true root cause found by the new CI smoke (run 52579044128)
+
+The first v2.3.1 Windows CI run failed in "Build frozen Python engine sidecar":
+the freshly built exe passed `--smoke` (ASCII) but died inside `serve()` with
+`UnicodeEncodeError: 'charmap' codec can't encode...` while writing a Persian
+response to a cp1252-encoded stdout pipe. This is almost certainly what killed
+the engine on the user's installed v2.3.0. Fix: `serve()` now reconfigures
+stdin/stdout to UTF-8, and `scripts/engine_smoke.py` pins UTF-8 IO end to end.
+Verified locally by forcing `PYTHONIOENCODING=cp1252` on the source engine:
+ping/dashboard/lab.reset/dashboard/ai.ask with Persian text all return ok,
+exit code 0. pytest still 39 passed.
