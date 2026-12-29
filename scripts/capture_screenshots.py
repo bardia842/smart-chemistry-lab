@@ -118,6 +118,56 @@ def _image_has_content(image) -> bool:
     return len(colors) > 2
 
 
+def _render_scene_offscreen_gl(scene):
+    """Render the OpenGL lab scene into a QImage via an offscreen surface.
+
+    The Qt offscreen platform on the Windows runner cannot create a context
+    for QOpenGLWidget itself (initializeGL is never called), so the capture
+    script creates its own QOffscreenSurface/QOpenGLContext, initializes the
+    scene there, draws one frame into a framebuffer object and returns the
+    image. The scene's GL state is reset afterwards so normal widget painting
+    (the painter fallback) keeps working for the remaining captures.
+    """
+    from PySide6.QtGui import QOffscreenSurface, QOpenGLContext, QOpenGLFramebufferObject, QSurfaceFormat
+
+    fmt = QSurfaceFormat()
+    fmt.setVersion(3, 3)
+    fmt.setProfile(QSurfaceFormat.CoreProfile)
+    fmt.setDepthBufferSize(24)
+    surface = QOffscreenSurface()
+    surface.setFormat(fmt)
+    surface.create()
+    if not surface.isValid():
+        raise RuntimeError("offscreen surface is invalid")
+    context = QOpenGLContext()
+    context.setFormat(fmt)
+    if not context.create():
+        raise RuntimeError("offscreen OpenGL context creation failed")
+    if not context.makeCurrent(surface):
+        raise RuntimeError("could not make offscreen OpenGL context current")
+    try:
+        scene.initializeGL()
+        if not getattr(scene, "_prepared", False):
+            raise RuntimeError(getattr(scene, "_gl_error", "") or "scene GL not prepared")
+        width = max(1, scene.width())
+        height = max(1, scene.height())
+        fbo = QOpenGLFramebufferObject(width, height, QOpenGLFramebufferObject.CombinedDepthStencil)
+        if not fbo.isValid():
+            raise RuntimeError("framebuffer object is invalid")
+        fbo.bind()
+        scene.paintGL()
+        image = fbo.toImage()
+        fbo.release()
+        return image
+    finally:
+        try:
+            context.doneCurrent()
+        finally:
+            scene._prepared = False
+            scene._program = None
+            scene._meshes = {}
+
+
 def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900), dark=True):
     apply_theme(app, "dark" if dark else "light")
     window.lab_panel.set_theme_mode(dark)
@@ -162,6 +212,21 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
                 composited = True
         except Exception as exc:
             print(f"framebuffer composite skipped: {exc}", flush=True)
+        if not composited:
+            try:
+                image = _render_scene_offscreen_gl(scene)
+                if _image_has_content(image):
+                    painter = QPainter(pixmap)
+                    painter.drawImage(origin, image)
+                    painter.translate(origin)
+                    scene._draw_overlay(painter)
+                    painter.end()
+                    composited = True
+                    print("[capture] rendered lab scene via offscreen GL surface", flush=True)
+                else:
+                    print("[capture] offscreen GL image has no content", flush=True)
+            except Exception as exc:
+                print(f"offscreen GL render skipped: {type(exc).__name__}: {exc}", flush=True)
         if not composited:
             try:
                 painter = QPainter(pixmap)

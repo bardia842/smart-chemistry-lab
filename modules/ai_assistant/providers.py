@@ -314,8 +314,12 @@ class GuestChatGPTProvider(AIProvider):
             if op:
                 return
             if isinstance(item.get("message"), dict):
-                set_from_message(item["message"])
-                return
+                part0 = GuestChatGPTProvider._parts0_from_message(item["message"])
+                if part0:
+                    set_from_message(item["message"])
+                    return
+                if item["message"]:
+                    message_state = item["message"]
             if isinstance(item.get("content"), dict):
                 part0 = GuestChatGPTProvider._parts0_from_message(item)
                 if part0:
@@ -384,6 +388,25 @@ class GuestChatGPTProvider(AIProvider):
                 new_conv_id = message_state["conversation_id"]
             if message_state.get("id"):
                 new_parent = message_state["id"]
+        capture_path = os.environ.get("AI_GUEST_CAPTURE_FRAMES")
+        if capture_path:
+            try:
+                records = []
+                if os.path.exists(capture_path):
+                    with open(capture_path, "r", encoding="utf-8") as fh:
+                        records = json.load(fh)
+                records.append(
+                    {
+                        "model": model or os.environ.get("AI_GUEST_MODEL", "auto"),
+                        "conversation_id": new_conv_id,
+                        "parent_id": new_parent,
+                        "frames": frames,
+                    }
+                )
+                with open(capture_path, "w", encoding="utf-8") as fh:
+                    json.dump(records, fh, ensure_ascii=False)
+            except Exception:
+                pass
         return text, new_conv_id, new_parent
 
     def stream(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):

@@ -29,6 +29,8 @@ jobs:
           pip install -r requirements.txt
 
       - name: Test ChatGPT Android guest endpoint and memory
+        env:
+          AI_GUEST_CAPTURE_FRAMES: ai_guest_frames.json
         run: python scripts/test_ai_live.py
 
       - name: Upload AI live result
@@ -36,5 +38,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ai-live-result
-          path: ai_live_result.json
+          path: |
+            ai_live_result.json
+            ai_guest_frames.json
           if-no-files-found: ignore
