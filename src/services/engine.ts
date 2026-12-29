@@ -286,7 +286,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.0.0", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.1.0", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -557,6 +557,7 @@ class LocalEngine {
 const localEngine = new LocalEngine();
 
 export async function engineCall<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  if (method === "ai.ask" && !params.active_page) params = { ...params, active_page: "assistant" };
   if (isTauriRuntime()) {
     return (await invoke("engine_call", { method, params })) as T;
   }

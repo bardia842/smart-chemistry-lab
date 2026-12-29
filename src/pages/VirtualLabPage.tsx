@@ -273,7 +273,16 @@ export function VirtualLabPage() {
 
           <div className="card card-pad">
             <h3 className="card-title">{t("منحنی تیتراسیون", "Titration curve")}</h3>
-            <TitrationChart curve={result.curve} currentVolume={state.added_ml} currentPh={state.ph} tall />
+            <TitrationChart
+              curve={result.curve}
+              currentVolume={state.added_ml}
+              currentPh={state.ph}
+              tall
+              analytic
+              measured={(state.measurements ?? []).map((item) =>
+                Array.isArray(item) ? item : [item.volume_ml, item.ph],
+              )}
+            />
           </div>
         </div>
 

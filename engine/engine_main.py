@@ -43,7 +43,7 @@ from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec
 
-VERSION = "1.0.0"
+VERSION = "2.1.0"
 
 
 # ---------------------------------------------------------------------------
@@ -505,7 +505,25 @@ class Engine:
     def _ai_ask(self, params):
         params = params or {}
         question = str(params.get("question") or "")
-        result = self.controller.ask_ai(question)
+        tools = self.controller.simulation.agent_snapshot(question)
+        tools["active_page"] = str(params.get("active_page") or "assistant")
+        recent = []
+        for project in self.controller.list_experiments()[:3]:
+            try:
+                meta = json.loads(project.get("meta") or "{}")
+            except (TypeError, ValueError):
+                meta = {}
+            ctx = meta.get("context") or {}
+            recent.append(
+                {
+                    "name": project.get("name"),
+                    "created_at": project.get("created_at"),
+                    "acid_name": ctx.get("acid_name"),
+                    "base_name": ctx.get("base_name"),
+                }
+            )
+        tools["recent_experiments"] = recent
+        result = self.controller.ask_ai(question, {"agent_tools": tools})
         if not isinstance(result, dict):
             result = {"ok": False, "error": "invalid assistant result", "parsed": None,
                       "internal_computation": {}, "raw_text": str(result)}
@@ -529,6 +547,25 @@ class Engine:
             markdown = "\n".join(markdown_lines)
         else:
             markdown = result_to_markdown(parsed, internal, context_text)
+        prediction = tools.get("prediction") if isinstance(tools, dict) else None
+        if prediction:
+            markdown += (
+                "\n\n## پیش‌بینی موتور علمی\n\n"
+                f"- حجم افزوده فعلی: **{float(prediction['volume_before_ml']):.3f} mL**\n"
+                f"- تغییر درخواستی: **{float(prediction['extra_ml']):+.3f} mL**\n"
+                f"- حجم پس از تغییر: **{float(prediction['volume_after_ml']):.3f} mL**\n"
+                f"- pH فعلی: **{float(prediction['ph_before']):.3f}**\n"
+                f"- pH پیش‌بینی‌شده: **{float(prediction['ph_after']):.3f}**\n"
+                f"- نقطه هم‌ارزی: **{float(prediction['equivalence_ml']):.3f} mL**"
+            )
+        max_slope = tools.get("max_slope") if isinstance(tools, dict) else None
+        if max_slope and max_slope.get("slope") is not None:
+            markdown += (
+                "\n\n## تحلیل منحنی\n\n"
+                f"- بیشینه شیب منحنی در حجم **{float(max_slope['volume_ml']):.3f} mL** رخ می‌دهد"
+                + (f" (pH {float(max_slope['ph']):.3f})" if max_slope.get("ph") is not None else "")
+                + f" و مقدار آن **{float(max_slope['slope']):.3f} pH/mL** است."
+            )
         return {
             "ok": bool(result.get("ok")),
             "error": result.get("error"),
@@ -539,6 +576,7 @@ class Engine:
             "markdown": markdown,
             "context_summary": context_text,
             "session_id": result.get("session_id") or self.controller.session_id,
+            "agent_tools": tools,
         }
 
     def _ai_new_session(self, params):

@@ -1,6 +1,6 @@
 import { Bot, CheckCircle2, Database, Globe, Moon, Sun, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Dialog, Field, Input, Select, Spinner } from "../components/ui";
+import { Badge, Button, Dialog, Field, Input, Spinner } from "../components/ui";
 import { engineCall, enginePing, isTauriRuntime } from "../services/engine";
 import { useApp } from "../store/app-store";
 
@@ -34,13 +34,8 @@ export function SettingsPage() {
   const applySettings = async (): Promise<void> => {
     setSaving(true);
     try {
-      const aiMode = settings.aiMode === "openai" ? "direct" : "auto";
-      await engineCall("settings.applyAi", {
-        ai_mode: aiMode,
-        ai_url: settings.aiUrl,
-        ai_model: settings.aiModel,
-        ai_key: settings.aiKey || undefined,
-      });
+      updateSettings({ aiMode: "engine", aiModel: "", aiUrl: "", aiKey: "" });
+      await engineCall("settings.applyAi", { ai_mode: "auto" });
       await engineCall("settings.applyPubchemBase", { base_url: settings.pubchemBase });
       pushToast(t("تنظیمات اعمال شد", "Settings applied"));
     } catch (err) {
@@ -67,7 +62,7 @@ export function SettingsPage() {
       <div className="page-heading">
         <div>
           <h1>{t("تنظیمات", "Settings")}</h1>
-          <p>{t("ظاهر، زبان، هوش مصنوعی و اتصال PubChem. کلید AI فقط در همین سیستم ذخیره می‌شود و هرگز در کد قرار نمی‌گیرد.", "Appearance, language, AI and PubChem connection. The AI key stays on this device and is never in code.")}</p>
+          <p>{t("ظاهر، زبان، دستیار هوشمند و اتصال PubChem.", "Appearance, language, AI assistant and PubChem connection.")}</p>
         </div>
         <Badge tone={ping ? "success" : "danger"}>{ping ? t("موتور متصل", "Engine connected") : t("موتور آفلاین", "Engine offline")}</Badge>
       </div>
@@ -156,29 +151,19 @@ export function SettingsPage() {
           {t("دستیار هوشمند و PubChem", "AI Assistant & PubChem")}
         </h3>
         <div className="form-grid">
-          <Field label={t("حالت دستیار", "Assistant mode")}>
-            <Select value={settings.aiMode} onChange={(event) => updateSettings({ aiMode: event.target.value as "engine" | "openai" | "local" })}>
-              <option value="engine">{t("موتور Python برنامه (پیشنهادی)", "App Python engine (recommended)")}</option>
-              <option value="openai">OpenAI-compatible API</option>
-              <option value="local">{t("پاسخ محلی آموزشی در مرورگر", "Browser local educational replies")}</option>
-            </Select>
-          </Field>
-          <Field label={t("آدرس API", "API endpoint")}>
-            <Input value={settings.aiUrl} onChange={(event) => updateSettings({ aiUrl: event.target.value })} dir="ltr" />
-          </Field>
-          <Field label={t("مدل", "Model")}>
-            <Input value={settings.aiModel} onChange={(event) => updateSettings({ aiModel: event.target.value })} dir="ltr" />
-          </Field>
-          <Field label={t("کلید API هوش مصنوعی", "AI API key")}>
-            <Input
-              type="password"
-              value={settings.aiKey}
-              onChange={(event) => updateSettings({ aiKey: event.target.value })}
-              placeholder="sk-..."
-              dir="ltr"
-              autoComplete="off"
-            />
-          </Field>
+          <div className="field">
+            <span className="field-label">{t("اتصال دستیار", "Assistant connection")}</span>
+            <div className="row">
+              <Badge tone={ping ? "success" : "danger"}>{ping ? t("متصل به موتور داخلی", "Connected to internal engine") : t("موتور آفلاین", "Engine offline")}</Badge>
+              <Button variant="secondary" size="sm" onClick={() => void testEngine(true)} disabled={testing}>
+                <CheckCircle2 size={15} />
+                {testing ? t("در حال بررسی…", "Checking…") : t("آزمایش اتصال", "Test connection")}
+              </Button>
+            </div>
+            <div className="muted small">
+              {t("دستیار از اتصال داخلی ChatGPT در حالت مهمان استفاده می‌کند و وضعیت زنده آزمایشگاه، داده‌های نمودار، اندازه‌گیری‌ها و نتیجه محاسبات موتور را دریافت می‌کند. انتخاب مدل و کلید API به‌صورت خودکار مدیریت می‌شود.", "The assistant uses the built-in ChatGPT guest connection and receives live lab state, chart data, measurements and engine results. Model and API key are managed automatically.")}
+            </div>
+          </div>
           <Field label="PubChem Base URL">
             <Input value={settings.pubchemBase} onChange={(event) => updateSettings({ pubchemBase: event.target.value })} dir="ltr" />
           </Field>
@@ -187,7 +172,7 @@ export function SettingsPage() {
           <Button variant="primary" disabled={saving} onClick={() => void applySettings()}>
             {saving ? t("در حال اعمال...", "Applying...") : t("اعمال تنظیمات موتور", "Apply engine settings")}
           </Button>
-          <span className="muted small">{t("حالت موتور Python: خودکار بین Providerهای موجود انتخاب می‌کند.", "Python engine mode:auto-selects among configured providers.")}</span>
+          <span className="muted small">{t("اتصال دستیار پس از اعمال تنظیمات خودکار برقرار می‌شود.", "The assistant connection is established automatically after applying settings.")}</span>
         </div>
       </div>
 
@@ -197,7 +182,7 @@ export function SettingsPage() {
           <div className="kv-grid">
             <div className="kv-item">
               <div className="kv-key">{t("نسخه", "Version")}</div>
-              <div className="kv-value mono">2.0.0</div>
+              <div className="kv-value mono">2.1.0</div>
             </div>
             <div className="kv-item">
               <div className="kv-key">{t("معماری", "Architecture")}</div>

@@ -139,8 +139,11 @@ class AppController:
             context["pubchem_cid"] = self.current_chemical.cid
         return context
 
-    def ask_ai(self, question: str):
-        result = self.assistant.ask(question, self.experiment_context(), session_id=self.session_id)
+    def ask_ai(self, question: str, extra_context: dict = None):
+        context = self.experiment_context()
+        if extra_context:
+            context.update(extra_context)
+        result = self.assistant.ask(question, context, session_id=self.session_id)
         self.last_ai_result = result
         return result
 

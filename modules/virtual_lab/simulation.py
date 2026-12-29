@@ -1,4 +1,5 @@
 import math
+import re
 from dataclasses import dataclass, field
 
 from ..chemistry_engine.constants import STANDARD_TEMPERATURE_K, WATER_KW_25C
@@ -125,6 +126,92 @@ def indicator_color(ph: float, indicator: str = "universal") -> str:
     return "#ffffff"
 
 
+
+def parse_delta_ml(question) -> float | None:
+    if not question:
+        return None
+    text = str(question)
+    digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    text = text.translate(digit_map)
+    word_numbers = {
+        "یک": "1",
+        "دو": "2",
+        "سه": "3",
+        "چهار": "4",
+        "پنج": "5",
+        "شش": "6",
+        "هفت": "7",
+        "هشت": "8",
+        "نه": "9",
+        "ده": "10",
+        "one": "1",
+        "two": "2",
+        "three": "3",
+        "four": "4",
+        "five": "5",
+        "six": "6",
+        "seven": "7",
+        "eight": "8",
+        "nine": "9",
+        "ten": "10",
+    }
+    for word, digit in word_numbers.items():
+        text = re.sub(rf"\b{re.escape(word)}\b|(?<=\s){re.escape(word)}(?=\s)", digit, text)
+    lowered = text.lower()
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|ml)", lowered)
+    if not match:
+        match = re.search(r"(?:add|اضافه|بیشتر)\s*(\d+(?:\.\d+)?)", lowered)
+    if not match:
+        return None
+    value = float(match.group(1))
+    negative_words = ("کمتر", "کم کن", "حذف کن", "بردار", "less", "remove", "decrease")
+    if any(word in lowered for word in negative_words):
+        return -value
+    return value
+
+
+def curve_derivative(points):
+    cleaned = []
+    for point in points or []:
+        if isinstance(point, dict):
+            volume = float(point.get("volume_ml", 0.0))
+            ph = float(point.get("ph", 0.0))
+        else:
+            volume = float(point[0])
+            ph = float(point[1])
+        cleaned.append((volume, ph))
+    if len(cleaned) < 2:
+        return []
+    derivative = []
+    for index, (volume, ph) in enumerate(cleaned):
+        if index == 0:
+            next_volume, next_ph = cleaned[1]
+            slope = (next_ph - ph) / (next_volume - volume) if next_volume != volume else 0.0
+        elif index == len(cleaned) - 1:
+            prev_volume, prev_ph = cleaned[index - 1]
+            slope = (ph - prev_ph) / (volume - prev_volume) if volume != prev_volume else 0.0
+        else:
+            prev_volume, prev_ph = cleaned[index - 1]
+            next_volume, next_ph = cleaned[index + 1]
+            slope = (next_ph - prev_ph) / (next_volume - prev_volume) if next_volume != prev_volume else 0.0
+        derivative.append((volume, slope))
+    return derivative
+
+
+def max_slope_point(points):
+    derivative = curve_derivative(points)
+    if not derivative:
+        return {}
+    volume, slope = max(derivative, key=lambda item: item[1])
+    ph = None
+    for point in points or []:
+        current_volume = float(point.get("volume_ml", 0.0)) if isinstance(point, dict) else float(point[0])
+        if abs(current_volume - volume) < 1e-9:
+            ph = float(point.get("ph", 0.0)) if isinstance(point, dict) else float(point[1])
+            break
+    return {"volume_ml": volume, "ph": ph, "slope": slope}
+
+
 @dataclass
 class AcidSpec:
     name: str = ""
@@ -206,6 +293,32 @@ class LabSimulation:
 
     def current_ph(self) -> float:
         return self.ph_at(self.added_ml)
+
+    def ph_if_added(self, extra_ml: float) -> float:
+        return self.ph_at(max(0.0, self.added_ml + float(extra_ml)))
+
+    def agent_snapshot(self, question: str = "") -> dict:
+        curve = self.curve(points=120)
+        points = list(zip(curve.get("volume_added_ml", []), curve.get("ph", [])))
+        delta = parse_delta_ml(question)
+        prediction = None
+        if delta is not None:
+            after_ml = max(0.0, self.added_ml + delta)
+            prediction = {
+                "extra_ml": delta,
+                "volume_before_ml": float(self.added_ml),
+                "volume_after_ml": float(after_ml),
+                "ph_before": float(self.current_ph()),
+                "ph_after": float(self.ph_at(after_ml)),
+                "equivalence_ml": float(self.equivalence_ml),
+            }
+        return {
+            "experiment": self.experiment_context(),
+            "measured_points_recent": list(self.measurements[-20:]),
+            "curve_sample": [[round(float(v), 4), round(float(ph), 4)] for v, ph in points[::10]],
+            "max_slope": max_slope_point(points),
+            "prediction": prediction,
+        }
 
     @property
     def equivalence_ml(self) -> float:

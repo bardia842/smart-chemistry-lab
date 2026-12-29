@@ -296,6 +296,7 @@ export function AssistantPage() {
     t("واکنش HCl و NaOH را با معادله موازنه‌شده توضیح بده", "Explain the HCl + NaOH reaction with a balanced equation"),
     t("نقطه هم‌ارزی در تیتراسیون یعنی چه و چطور از نمودار خوانده می‌شود؟", "What is the equivalence point and how do I read it from the curve?"),
     t("اگر غلظت اسید دو برابر شود، منحنی تیتراسیون چه تغییری می‌کند؟", "How does the curve change if acid concentration doubles?"),
+    t("اگر ۲ میلی‌لیتر باز بیشتر اضافه کنم pH چقدر می‌شود؟", "If I add 2 mL more base, what will the pH be?"),
   ];
 
   return (
@@ -323,7 +324,7 @@ export function AssistantPage() {
               {t("جدید", "New")}
             </Button>
           </div>
-          <div className="grid" style={{ overflowY: "auto" }}>
+          <div className="chat-session-list">
             {sessions.map((session) => (
               <div key={session.id} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                 <button
@@ -332,7 +333,7 @@ export function AssistantPage() {
                   onClick={() => setActiveSessionId(session.id)}
                   style={{ flex: 1, minWidth: 0 }}
                 >
-                  <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session.title}</div>
+                  <div className="chat-session-title" title={session.title}>{session.title}</div>
                   <div className="muted small">{(messagesBySession[session.id] ?? []).length} {t("پیام", "messages")}</div>
                 </button>
                 <IconButton title={t("حذف گفت‌وگو", "Delete conversation")} onClick={() => void deleteSession(session)}>
@@ -348,10 +349,10 @@ export function AssistantPage() {
 
         <div className="card chat-panel">
           <div className="row-between" style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>
-            <div className="row" style={{ gap: 10 }}>
-              <Bot size={20} />
-              <div>
-                <div style={{ fontWeight: 700, lineHeight: 1.3 }}>{activeSession?.title ?? t("گفت‌وگو", "Conversation")}</div>
+            <div className="row chat-head-text" style={{ gap: 10 }}>
+              <Bot size={20} style={{ flex: "none" }} />
+              <div className="chat-head-text">
+                <div className="chat-active-title" title={activeSession?.title}>{activeSession?.title ?? t("گفت‌وگو", "Conversation")}</div>
                 <div className="muted small">
                   {labState
                     ? `${labState.acid_name} ${formatNumber(labState.added_ml, 2)} mL · pH ${formatNumber(labState.ph, 3)}`

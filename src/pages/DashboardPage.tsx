@@ -1,6 +1,7 @@
 import { ArrowLeft, FlaskConical, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { TitrationChart } from "../components/charts/TitrationChart";
+import { MainMenu3D } from "../components/three/MainMenu3D";
 import { Badge, Button, EmptyState, Spinner } from "../components/ui";
 import { engineCall, enginePing } from "../services/engine";
 import { useApp } from "../store/app-store";
@@ -67,6 +68,8 @@ export function DashboardPage() {
           </Button>
         </div>
       </div>
+
+      <MainMenu3D />
 
       <div className="grid grid-4">
         <div className="card stat-card">

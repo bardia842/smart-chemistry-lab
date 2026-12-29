@@ -70,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Beaker size={16} />
             <span>{t("موتور علمی Python + SQLite", "Python science engine + SQLite")}</span>
           </div>
-          <div className="mt-2">v2.0.0 · Tauri 2</div>
+          <div className="mt-2">v2.1.0 · Tauri 2</div>
         </div>
       </aside>
 

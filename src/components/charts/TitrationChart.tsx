@@ -8,11 +8,15 @@ export function TitrationChart({
   currentVolume,
   currentPh,
   tall = false,
+  measured,
+  analytic = false,
 }: {
   curve: TitrationCurve;
   currentVolume?: number;
   currentPh?: number;
   tall?: boolean;
+  measured?: Array<[number, number]>;
+  analytic?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
@@ -30,6 +34,15 @@ export function TitrationChart({
     const axisColor = resolvedTheme === "dark" ? "#9fb0c7" : "#54697f";
     const splitColor = resolvedTheme === "dark" ? "rgba(148,184,220,0.16)" : "rgba(30,64,100,0.12)";
     const points = curve.volumes.map((v, index) => [v, curve.ph[index]]);
+    const derivative = points.map((point, index) => {
+      const prev = points[Math.max(0, index - 1)];
+      const next = points[Math.min(points.length - 1, index + 1)];
+      const slope = next[0] === prev[0] ? 0 : (next[1] - prev[1]) / (next[0] - prev[0]);
+      return [point[0], slope];
+    });
+    const maxSlope = derivative.reduce((best, point) => (point[1] > best[1] ? point : best), [curve.equivalence_ml, 0]);
+    const theoryName = t("منحنی نظری pH", "Theoretical pH curve");
+    const measuredName = t("نقاط اندازه‌گیری", "Measured points");
     const markLines: Array<Record<string, unknown>> = [
       {
         name: t("هم‌ارزی", "Equivalence"),
@@ -61,6 +74,13 @@ export function TitrationChart({
     chart.setOption(
       {
         animation: false,
+        legend: analytic
+          ? {
+              data: [theoryName, "dpH/dV", measuredName],
+              textStyle: { color: axisColor },
+              top: 0,
+            }
+          : undefined,
         tooltip: {
           trigger: "axis",
           formatter: (params: unknown) => {
@@ -70,7 +90,7 @@ export function TitrationChart({
             return `<div dir="ltr" style="text-align:left"><b>${t("حجم", "Volume")}:</b> ${Number(value[0]).toFixed(3)} mL<br/><b>pH:</b> ${Number(value[1]).toFixed(3)}</div>`;
           },
         },
-        grid: { left: 54, right: 24, top: 42, bottom: 48 },
+        grid: { left: 54, right: analytic ? 62 : 24, top: analytic ? 58 : 42, bottom: 48 },
         xAxis: {
           type: "value",
           name: `${t("باز افزوده‌شده", "Base added")} (mL)`,
@@ -80,20 +100,35 @@ export function TitrationChart({
           nameTextStyle: { color: axisColor },
           splitLine: { lineStyle: { color: splitColor } },
         },
-        yAxis: {
-          type: "value",
-          min: 0,
-          max: 14,
-          name: "pH",
-          nameLocation: "middle",
-          nameGap: 36,
-          axisLabel: { color: axisColor },
-          nameTextStyle: { color: axisColor },
-          splitLine: { lineStyle: { color: splitColor } },
-        },
+        yAxis: [
+          {
+            type: "value",
+            min: 0,
+            max: 14,
+            name: "pH",
+            nameLocation: "middle",
+            nameGap: 36,
+            axisLabel: { color: axisColor },
+            nameTextStyle: { color: axisColor },
+            splitLine: { lineStyle: { color: splitColor } },
+          },
+          ...(analytic
+            ? [
+                {
+                  type: "value" as const,
+                  name: "dpH/dV",
+                  nameLocation: "middle" as const,
+                  nameGap: 42,
+                  axisLabel: { color: axisColor },
+                  nameTextStyle: { color: axisColor },
+                  splitLine: { show: false },
+                },
+              ]
+            : []),
+        ],
         series: [
           {
-            name: "pH",
+            name: theoryName,
             type: "line",
             data: points,
             smooth: false,
@@ -113,6 +148,35 @@ export function TitrationChart({
                   }
                 : undefined,
           },
+          ...(analytic
+            ? [
+                {
+                  name: "dpH/dV",
+                  type: "line",
+                  yAxisIndex: 1,
+                  data: derivative,
+                  showSymbol: false,
+                  smooth: false,
+                  lineStyle: { width: 2, color: "#f59e0b", type: "dashed" },
+                  itemStyle: { color: "#f59e0b" },
+                  markPoint: {
+                    symbol: "pin",
+                    symbolSize: 42,
+                    itemStyle: { color: "#f59e0b" },
+                    label: { color: "#ffffff", fontSize: 10, formatter: `${maxSlope[0].toFixed(2)} mL` },
+                    data: [{ coord: [maxSlope[0], maxSlope[1]] }],
+                  },
+                },
+                {
+                  name: measuredName,
+                  type: "scatter",
+                  data: measured ?? [],
+                  symbolSize: 9,
+                  itemStyle: { color: "#2563eb", borderColor: "#ffffff", borderWidth: 1.5 },
+                  emphasis: { scale: 1.4 },
+                },
+              ]
+            : []),
         ],
       },
       true,
@@ -126,7 +190,7 @@ export function TitrationChart({
       window.removeEventListener("resize", resize);
       observer.disconnect();
     };
-  }, [curve, currentVolume, currentPh, resolvedTheme, t]);
+  }, [curve, currentVolume, currentPh, resolvedTheme, t, measured, analytic]);
 
   useEffect(() => {
     return () => {
