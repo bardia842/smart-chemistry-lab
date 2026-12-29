@@ -121,6 +121,10 @@ jobs:
           grep -h -E "\[diag\]|ReferenceError|TypeError|is not a type|Unable to assign|error:|Detected" shots-tmp/*.log 2>/dev/null | sort | uniq -c | sort -rn | head -80 || true
           echo "----- dashboard dark capture: diag/Loaded lines -----"
           grep -E "\[diag\]|Loaded" shots-tmp/dashboard_dark.log 2>/dev/null || true
+          echo "----- dashboard_dark.log (first 120 lines, full) -----"
+          head -120 shots-tmp/dashboard_dark.log 2>/dev/null || true
+          echo "----- mesh primitive errors with context (lab_dark) -----"
+          grep -h -B2 -A2 "mesh primitive" shots-tmp/lab_dark.log 2>/dev/null | head -30 || true
           ls -la docs/screenshots/qml || true
           if [ "$FAILURES" -ne 0 ]; then
             echo "Some captures failed (see logs above) — failing job"

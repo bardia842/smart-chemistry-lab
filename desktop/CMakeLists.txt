@@ -56,6 +56,12 @@ set(QML_FILES
 
 qt_add_executable(SmartChemistryLab ${APP_SOURCES})
 
+# Theme.qml is a `pragma Singleton` file; mark it explicitly so the generated
+# qmldir declares it as a singleton. Auto-detection proved unreliable in this
+# build, leaving `Theme` resolving to the bare type object (all of its
+# properties undefined at runtime).
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(SmartChemistryLab
     URI SmartChemistryLab
     VERSION 1.0
