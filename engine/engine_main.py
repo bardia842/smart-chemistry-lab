@@ -726,6 +726,11 @@ class Engine:
         )
         self.controller.db.upsert_chemical(chem)
         self.controller.current_chemical = chem
+        self.controller.reset_simulation(
+            AcidSpec(name="اسید نمایشی", concentration_mol_l=0.1, volume_ml=25.0, kind="strong"),
+            BaseSpec(name="باز نمایشی", concentration_mol_l=0.1, kind="strong"),
+            "universal",
+        )
         material = self.controller.add_material_from_chemical(chem, category="solvent")
         self.controller.save_experiment("آزمایش نمایشی پیش‌نمایش")
         atoms = [
