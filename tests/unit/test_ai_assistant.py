@@ -101,6 +101,14 @@ def test_guest_provider_reconstructs_cumulative_frames():
     assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
 
 
+def test_guest_provider_reconstructs_patch_append_frames():
+    frames = [
+        {"o": "append", "p": "/message/content/parts/0", "v": "Hello "},
+        {"o": "patch", "v": [{"o": "append", "p": "/message/content/parts/0", "v": "world"}]},
+    ]
+    assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
+
+
 class _FakeResponse:
     def __init__(self, status_code=200, payload=None, lines=None):
         self.status_code = status_code
@@ -126,6 +134,8 @@ class _FakeSession:
         self.calls.append({"url": url, "headers": dict(headers or {}), "json": json})
         if url.endswith("/backend-api/sentinel/chat-requirements"):
             return _FakeResponse(200, {"token": "sentinel-test-token"})
+        if url.endswith("/backend-anon/f/conversation/prepare"):
+            return _FakeResponse(200, {"status": "ok", "conduit_token": "conduit-test-token"})
         lines = [
             'data: {"type": "snapshot", "text": "Hello ", "conversation_id": "conv-2", "message": {"id": "msg-2"}}',
             'data: {"type": "append", "text": "world", "conversation_id": "conv-2", "message": {"id": "msg-2"}}',
@@ -145,9 +155,13 @@ def test_guest_provider_uses_android_guest_endpoints_and_headers():
     assert text == "Hello world"
     assert conv_id == "conv-2"
     assert parent_id == "msg-2"
-    assert len(session.calls) == 2
+    assert len(session.calls) == 3
     assert session.calls[0]["url"].endswith("/backend-api/sentinel/chat-requirements")
-    assert session.calls[1]["url"].endswith("/backend-anon/f/conversation")
-    assert session.calls[1]["headers"]["OpenAI-Sentinel-Chat-Requirements-Token"] == "sentinel-test-token"
-    assert session.calls[1]["headers"]["OAI-Client-Type"] == "android"
-    assert session.calls[1]["headers"]["OAI-App-Brand"] == "chatgpt_android"
+    assert session.calls[1]["url"].endswith("/backend-anon/f/conversation/prepare")
+    assert session.calls[2]["url"].endswith("/backend-anon/f/conversation")
+    assert session.calls[2]["headers"]["OpenAI-Sentinel-Chat-Requirements-Token"] == "sentinel-test-token"
+    assert session.calls[2]["headers"]["x-conduit-token"] == "conduit-test-token"
+    assert session.calls[2]["headers"]["OAI-Client-Type"] == "android"
+    assert session.calls[2]["headers"]["OAI-App-Brand"] == "chatgpt_android"
+    assert session.calls[2]["json"]["action"] == "next"
+    assert session.calls[2]["json"]["supported_encodings"] == ["v1"]

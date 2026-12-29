@@ -18,9 +18,9 @@ from modules.ai_assistant.providers import GuestChatGPTProvider
 
 CANDIDATE_MODELS = [
     os.environ.get("AI_GUEST_MODEL", ""),
-    "text-davinci-002-render-sha",
-    "gpt-4o-mini",
     "auto",
+    "gpt-4o-mini",
+    "text-davinci-002-render-sha",
 ]
 
 

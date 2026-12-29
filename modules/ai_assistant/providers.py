@@ -94,6 +94,7 @@ class GuestChatGPTProvider(AIProvider):
         self.session = session or requests.Session()
         self.timeout = timeout
         self._sentinel = None
+        self._conduit = None
         self._user_agent = os.environ.get(
             "AI_GUEST_USER_AGENT",
             "ChatGPT/1.2026.321 (Android 14; Pixel 8; sdk=34)",
@@ -114,6 +115,8 @@ class GuestChatGPTProvider(AIProvider):
         }
         if with_auth and self._sentinel:
             headers["OpenAI-Sentinel-Chat-Requirements-Token"] = self._sentinel
+        if with_auth and getattr(self, "_conduit", None):
+            headers["x-conduit-token"] = self._conduit
         return headers
 
     @staticmethod
@@ -150,6 +153,36 @@ class GuestChatGPTProvider(AIProvider):
         if not self._sentinel:
             raise RuntimeError("could not obtain sentinel token from guest endpoint")
 
+    def _require_conduit(self, conversation_id, parent_id, model):
+        body = {
+            "action": "next",
+            "fork_from_shared_post": False,
+            "parent_message_id": parent_id or "client-created-root",
+            "model": model or os.environ.get("AI_GUEST_MODEL", "auto"),
+            "timezone_offset_min": int(os.environ.get("AI_GUEST_TZ_OFFSET_MIN", "-210")),
+            "timezone": os.environ.get("AI_GUEST_TIMEZONE", "Asia/Tehran"),
+            "history_and_training_disabled": True,
+            "conversation_mode": {"kind": "primary_assistant"},
+            "system_hints": [],
+            "supports_buffering": True,
+            "supported_encodings": ["v1"],
+        }
+        if conversation_id:
+            body["conversation_id"] = conversation_id
+        url = f"{self.base_url}/backend-anon/f/conversation/prepare"
+        resp = self.session.post(
+            url, headers=self._headers(with_auth=False, accept="application/json"),
+            json=body, timeout=self.timeout,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(
+                f"guest conversation prepare HTTP {resp.status_code}: {(resp.text or '')[:300]}"
+            )
+        data = resp.json()
+        self._conduit = data.get("conduit_token") or data.get("token")
+        if not self._conduit:
+            raise RuntimeError("could not obtain conduit token from guest endpoint")
+
     def _build_body(self, messages, conversation_id, parent_id, model, temperature):
         system_text = ""
         last_user = ""
@@ -170,28 +203,57 @@ class GuestChatGPTProvider(AIProvider):
                 {
                     "id": message_id,
                     "author": {"role": "user"},
+                    "create_time": time.time(),
                     "content": {"content_type": "text", "parts": [full_text]},
-                    "metadata": {"serialization_metadata": {}},
+                    "metadata": {
+                        "selected_github_repos": [],
+                        "selected_all_github_repos": False,
+                        "serialization_metadata": {"custom_symbol_offsets": []},
+                    },
                 }
             ],
-            "parent_message_id": parent_id or str(uuid.uuid4()),
+            "parent_message_id": parent_id or "client-created-root",
             "model": model or os.environ.get("AI_GUEST_MODEL", "auto"),
-            "conversation_id": conversation_id,
             "timezone_offset_min": int(os.environ.get("AI_GUEST_TZ_OFFSET_MIN", "-210")),
             "timezone": os.environ.get("AI_GUEST_TIMEZONE", "Asia/Tehran"),
-            "supported_encodings": ["utf-8"],
             "history_and_training_disabled": True,
             "conversation_mode": {"kind": "primary_assistant"},
-            "enable_message_debugging": False,
-            "force_use_sse": True,
-            "paragen_cot_summary_display_override": "interactive",
-            "websocket_request_id": str(uuid.uuid4()),
+            "enable_message_followups": True,
+            "system_hints": [],
+            "supports_buffering": True,
+            "supported_encodings": ["v1"],
+            "client_contextual_info": {
+                "is_dark_mode": True,
+                "time_since_loaded": 5,
+                "page_height": 900,
+                "page_width": 1440,
+                "pixel_ratio": 1,
+                "screen_height": 1080,
+                "screen_width": 1920,
+            },
+            "paragen_cot_summary_display_override": "allow",
+            "force_parallel_switch": "auto",
         }
+        if conversation_id:
+            body["conversation_id"] = conversation_id
         return body, message_id
+
+    @staticmethod
+    def _flatten_frames(frames):
+        flattened = []
+        for frame in frames:
+            if isinstance(frame, dict) and frame.get("o") == "patch" and isinstance(frame.get("v"), list):
+                flattened.extend(GuestChatGPTProvider._flatten_frames(frame["v"]))
+            elif isinstance(frame, dict) and frame.get("o") in ("append", "patch_append") and isinstance(frame.get("v"), str):
+                flattened.append({"text": frame["v"]})
+            else:
+                flattened.append(frame)
+        return flattened
 
     @staticmethod
     def _reconstruct(frames):
         result = ""
+        frames = GuestChatGPTProvider._flatten_frames(frames)
         for frame in frames:
             if not isinstance(frame, dict):
                 continue
@@ -217,6 +279,7 @@ class GuestChatGPTProvider(AIProvider):
 
     def complete(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
         self._require_sentinel()
+        self._require_conduit(conversation_id, parent_id, model)
         body, message_id = self._build_body(messages, conversation_id, parent_id, model, temperature)
         url = f"{self.base_url}/backend-anon/f/conversation"
         resp = self.session.post(
@@ -242,7 +305,7 @@ class GuestChatGPTProvider(AIProvider):
             conv = frame.get("conversation_id")
             if conv:
                 new_conv_id = conv
-            parent = frame.get("message", {}).get("id")
+            parent = frame.get("message", {}).get("id") or frame.get("message_id")
             if parent:
                 new_parent = parent
             frames.append(frame)
