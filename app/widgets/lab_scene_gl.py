@@ -55,6 +55,47 @@ void main()
 }
 """
 
+_VERT_ES1 = """
+attribute vec3 aPos;
+attribute vec3 aNorm;
+uniform mat4 uMVP;
+uniform mat4 uModel;
+varying vec3 vNorm;
+varying vec3 vWorld;
+void main()
+{
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorld = wp.xyz;
+    vNorm = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNorm;
+    gl_Position = uMVP * wp;
+}
+"""
+
+_FRAG_ES1 = """
+precision highp float;
+uniform vec4 uColor;
+uniform vec3 uLightDir;
+uniform vec3 uCamPos;
+varying vec3 vNorm;
+varying vec3 vWorld;
+void main()
+{
+    vec3 n = normalize(vNorm);
+    vec3 l = normalize(uLightDir);
+    vec3 v = normalize(uCamPos - vWorld);
+    float diff = max(dot(n, l), 0.0);
+    vec3 hv = normalize(l + v);
+    float spec = pow(max(dot(n, hv), 0.0), 48.0) * 0.35;
+    float fres = pow(1.0 - max(dot(n, v), 0.0), 2.0);
+    vec3 col = uColor.rgb * (0.38 + 0.72 * diff) + spec;
+    float alpha = uColor.a;
+    if (uColor.a < 0.9) {
+        alpha = clamp(alpha + fres * 0.20, 0.0, 1.0);
+    }
+    gl_FragColor = vec4(col, alpha);
+}
+"""
+
 
 def _lathe(profile, segments=48):
     rings = len(profile)
@@ -343,15 +384,20 @@ class LabSceneGLWidget(QOpenGLWidget):
                 return "#version 330 core\n" + body
 
             # Some platforms (ANGLE on Windows) report a desktop context while
-            # only accepting GLSL ES shaders, so try the detected dialect first
-            # and fall back to the other one if compilation/link fails.
-            candidates = [True, False] if is_es else [False, True]
+            # only accepting GLSL ES shaders (sometimes only ES 1.00), so try
+            # the detected dialect first and fall back to the others.
+            es300 = (_adapt(_VERT, True), _adapt(_FRAG, True))
+            desktop = (_adapt(_VERT, False), _adapt(_FRAG, False))
+            es100 = (_VERT_ES1, _FRAG_ES1)
+            candidates = [es300, es100, desktop] if is_es else [desktop, es300, es100]
             self._program = None
             last_log = ""
-            for es in candidates:
+            for vert_src, frag_src in candidates:
                 program = QOpenGLShaderProgram(self)
-                ok = program.addShaderFromSourceCode(QOpenGLShader.Vertex, _adapt(_VERT, es))
-                ok = ok and program.addShaderFromSourceCode(QOpenGLShader.Fragment, _adapt(_FRAG, es))
+                program.bindAttributeLocation("aPos", 0)
+                program.bindAttributeLocation("aNorm", 1)
+                ok = program.addShaderFromSourceCode(QOpenGLShader.Vertex, vert_src)
+                ok = ok and program.addShaderFromSourceCode(QOpenGLShader.Fragment, frag_src)
                 ok = ok and program.link()
                 if ok:
                     self._program = program
