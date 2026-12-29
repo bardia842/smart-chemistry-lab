@@ -152,6 +152,85 @@ class AppController:
             ai_summary=ai_summary,
         )
 
+    # --- new-shell helpers (dashboard / history / reports / settings) -----
+    def titration_points(self):
+        """[(volume_ml, pH), ...] from the engine curve (real data only)."""
+        curve = self.simulation.curve()
+        return list(zip(curve.get("volume_added_ml", []), curve.get("ph", [])))
+
+    def measured_points(self):
+        return [(float(m.get("volume_ml", 0.0)), float(m.get("ph", 0.0)))
+                for m in self.simulation.measurements]
+
+    def chemical_record(self, chem=None):
+        from app.services.export_service import chemical_record
+
+        return chemical_record(chem if chem is not None else self.current_chemical)
+
+    def experiment_record(self, extra=None):
+        from app.services.export_service import experiment_record
+
+        context = self.experiment_context()
+        state = self.simulation.state()
+        context.setdefault("equivalence_ph", state.get("equivalence_ph"))
+        return experiment_record(context, self.titration_points(), extra=extra)
+
+    def save_experiment(self, name: str = None):
+        """Persist the current run as a project with its measurements."""
+        context = self.experiment_context()
+        title = name or f"{context.get('acid_name', 'اسید')} + {context.get('base_name', 'باز')}"
+        project_id = self.db.create_project(
+            title,
+            meta={
+                "type": "experiment",
+                "context": context,
+                "points": [[v, p] for v, p in self.measured_points()],
+            },
+        )
+        return project_id
+
+    def list_experiments(self):
+        return self.db.list_projects(project_type="experiment")
+
+    def get_experiment(self, project_id: int):
+        return self.db.get_project(project_id)
+
+    def delete_experiment(self, project_id: int):
+        self.db.delete_project(project_id)
+
+    def restore_experiment(self, project_id: int):
+        """Rebuild the simulation from a saved project context.
+
+        Returns the saved context dict (the lab page applies it to its
+        controls), or None when the project has no usable context.
+        """
+        project = self.db.get_project(project_id)
+        if not project:
+            return None
+        import json as _json
+
+        try:
+            meta = _json.loads(project.get("meta") or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        return meta.get("context") or {}
+
+    def update_material(self, material_id: int, **fields):
+        return self.db.update_material(material_id, **fields)
+
+    def delete_material(self, material_id: int):
+        self.db.delete_material(material_id)
+
+    def chat_sessions(self):
+        return self.db.list_chat_sessions()
+
+    def delete_chat_session(self, session_id: str):
+        self.db.delete_chat_session(session_id)
+
+    def new_chat_session(self, title: str = "گفت‌وگوی جدید"):
+        self.session_id = self.context_manager.create_session(title)
+        return self.session_id
+
     def write_report_files(self, directory: str, ai_summary=None):
         out_dir = Path(directory)
         out_dir.mkdir(parents=True, exist_ok=True)

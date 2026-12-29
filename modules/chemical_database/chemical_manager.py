@@ -54,6 +54,10 @@ class ChemicalManager:
     def get_by_input(self, value, input_type: str = "name"):
         if input_type == "auto":
             return self.get_by_name(str(value))
+        if input_type == "cas":
+            # PUG REST has no dedicated CAS input type; CAS numbers resolve
+            # through the name endpoint for many compounds.
+            return self.get_by_name(str(value))
         if input_type == "cid":
             return self.get_by_cid(int(value))
         cached = None

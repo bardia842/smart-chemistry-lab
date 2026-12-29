@@ -35,7 +35,7 @@ jobs:
 
       - name: Build Windows EXE with PyInstaller
         shell: pwsh
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name SmartChemistryLab --add-data "assets;assets" --collect-all pyqtgraph --hidden-import OpenGL.platform.win32 --hidden-import arabic_reshaper --hidden-import bidi.algorithm main.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name SmartChemistryLab --add-data "assets;assets" --collect-all pyqtgraph --hidden-import OpenGL.platform.win32 --hidden-import arabic_reshaper --hidden-import bidi.algorithm --hidden-import openpyxl main.py
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4

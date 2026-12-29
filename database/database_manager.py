@@ -255,6 +255,97 @@ class DatabaseManager:
             ).fetchall()
         return [ChatMessage(**dict(r)) for r in rows]
 
+    # --- experiment history / reports / editing -----------------------------
+    def list_projects(self, project_type: str = None):
+        """List saved experiments (dict rows, most recent first).
+
+        The ``projects`` table has no ``type`` column; ``project_type`` is
+        matched against the JSON ``meta`` payload (``meta.type``) in Python.
+        """
+        with self._lock:
+            rows = self.connection.execute(
+                "SELECT * FROM projects ORDER BY id DESC"
+            ).fetchall()
+        projects = [dict(row) for row in rows]
+        if project_type:
+            filtered = []
+            for project in projects:
+                try:
+                    meta = json.loads(project.get("meta") or "{}")
+                except (TypeError, ValueError):
+                    meta = {}
+                if meta.get("type", "experiment") == project_type:
+                    filtered.append(project)
+            return filtered
+        return projects
+
+    def get_project(self, project_id: int):
+        with self._lock:
+            row = self.connection.execute(
+                "SELECT * FROM projects WHERE id=?", (project_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def delete_project(self, project_id: int):
+        with self._lock:
+            self.connection.execute(
+                "DELETE FROM measurements WHERE project_id=?", (project_id,)
+            )
+            self.connection.execute("DELETE FROM projects WHERE id=?", (project_id,))
+            self.connection.commit()
+
+    def update_material(self, material_id: int, **fields):
+        allowed = {
+            "name", "formula", "smiles", "molar_mass", "category",
+            "is_acid", "is_base", "ka", "kb", "color", "hazard",
+            "source", "confidence", "active",
+        }
+        updates = {key: value for key, value in fields.items() if key in allowed}
+        if not updates:
+            return self.get_material(material_id)
+        assignments = ", ".join(f"{key}=?" for key in updates)
+        with self._lock:
+            self.connection.execute(
+                f"UPDATE materials SET {assignments} WHERE id=?",
+                list(updates.values()) + [material_id],
+            )
+            self.connection.commit()
+            row = self.connection.execute(
+                "SELECT * FROM materials WHERE id=?", (material_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def delete_material(self, material_id: int):
+        """Soft-delete: keep the row (history-safe), mark inactive."""
+        with self._lock:
+            self.connection.execute(
+                "UPDATE materials SET active=0 WHERE id=?", (material_id,)
+            )
+            self.connection.commit()
+
+    def hard_delete_material(self, material_id: int):
+        with self._lock:
+            self.connection.execute(
+                "DELETE FROM materials WHERE id=?", (material_id,)
+            )
+            self.connection.commit()
+
+    def list_chat_sessions(self):
+        """Distinct chat session ids, most recent first."""
+        with self._lock:
+            rows = self.connection.execute(
+                "SELECT session_id, MAX(id) AS last_id FROM chat_messages "
+                "GROUP BY session_id ORDER BY last_id DESC"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def delete_chat_session(self, session_id: str):
+        with self._lock:
+            self.connection.execute(
+                "DELETE FROM chat_messages WHERE session_id=?", (session_id,)
+            )
+            self.connection.commit()
+
     def close(self):
         with self._lock:
             self.connection.close()

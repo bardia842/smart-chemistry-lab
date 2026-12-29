@@ -43,7 +43,10 @@ def test_all_pages_switch_and_molecule_render_state(qtbot, tmp_path):
     window = MainWindow(db_path=str(tmp_path / "gui_pages.db"), provider=FakeProvider())
     qtbot.addWidget(window)
     window.show()
-    for index in range(5):
+    from app.main_window import PAGES
+
+    assert len(PAGES) == 9
+    for index in range(9):
         window.show_page(index)
         assert window.page_stack.currentIndex() == index
     molecule = Molecule(

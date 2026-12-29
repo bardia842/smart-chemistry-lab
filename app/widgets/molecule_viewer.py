@@ -67,7 +67,7 @@ class MoleculeViewer(QWidget):
         data = atoms_with_render(self.molecule, self.style)
         bounds = max(float(data.get("bounds") or 1.0), 0.001)
         scale = min(width, height) * 0.34 / bounds * self.zoom
-        cx, cy = width / 2.0, height / 2.0
+        cx, cy = width / 2.0 + self.pan_x, height / 2.0 + self.pan_y
         projected = []
         for idx, atom in enumerate(data["atoms"]):
             x, y, z = atom["pos"]
@@ -160,7 +160,12 @@ class MoleculeViewer(QWidget):
         painter.drawText(12, h - 12, "بکشید تا بچرخد • اسکرول برای زوم • برای انتخاب اتم کلیک کنید")
 
     def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
+        if event.button() in (Qt.RightButton, Qt.MiddleButton) or (
+            event.button() == Qt.LeftButton and event.modifiers() & Qt.ShiftModifier
+        ):
+            self._panning = True
+            self._last_pos = event.position().toPoint()
+        elif event.button() == Qt.LeftButton:
             self._dragging = True
             self._last_pos = event.position().toPoint()
             pos = event.position()
@@ -173,17 +178,40 @@ class MoleculeViewer(QWidget):
                     best_dist = dist
             if best is not None:
                 self.selected_index = best["index"]
-                self.atom_selected.emit(f"اتم انتخاب‌شده: {best['element']} (#{best['index'] + 1})")
+                idx = best["index"]
+                detail = {"index": idx, "element": best["element"]}
+                if self.molecule is not None and 0 <= idx < len(self.molecule.atoms):
+                    atom_obj = self.molecule.atoms[idx]
+                    detail.update({
+                        "x": getattr(atom_obj, "x", None),
+                        "y": getattr(atom_obj, "y", None),
+                        "z": getattr(atom_obj, "z", None),
+                    })
+                    bonds = []
+                    for bond in getattr(self.molecule, "bonds", []) or []:
+                        if getattr(bond, "a", None) == idx or getattr(bond, "b", None) == idx:
+                            bonds.append({
+                                "a": getattr(bond, "a", None),
+                                "b": getattr(bond, "b", None),
+                                "order": getattr(bond, "order", 1),
+                            })
+                    detail["bonds"] = bonds
+                self.atom_selected.emit(f"اتم انتخاب‌شده: {best['element']} (#{idx + 1})")
+                self.atom_selected_detail.emit(detail)
                 self.update()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent):
-        if self._dragging:
+        if self._dragging or self._panning:
             pos = event.position().toPoint()
             dx = pos.x() - self._last_pos.x()
             dy = pos.y() - self._last_pos.y()
-            self.rot_y += dx * 0.01
-            self.rot_x += dy * 0.01
+            if self._panning:
+                self.pan_x += dx
+                self.pan_y += dy
+            else:
+                self.rot_y += dx * 0.01
+                self.rot_x += dy * 0.01
             self._last_pos = pos
             self.update()
         super().mouseMoveEvent(event)
@@ -191,6 +219,8 @@ class MoleculeViewer(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent):
         if event.button() == Qt.LeftButton:
             self._dragging = False
+        if event.button() in (Qt.RightButton, Qt.MiddleButton):
+            self._panning = False
         super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event: QWheelEvent):

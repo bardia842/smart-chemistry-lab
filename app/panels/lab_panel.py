@@ -466,6 +466,55 @@ class LabPanel(QWidget):
         scene_state["pH_text"] = f"pH {ph:.2f}"
         self.scene.set_state(scene_state)
 
+    def apply_context(self, context: dict):
+        """Fill the experiment controls from a saved experiment context
+        (history reopen / project file load). Caller then resets the
+        simulation so build_specs() uses these values."""
+        if not context:
+            return
+        self._building = True
+        try:
+            if context.get("acid_name"):
+                self.acid_name_edit.setText(str(context["acid_name"]))
+            if context.get("acid_kind"):
+                idx = self.acid_kind_combo.findData(str(context["acid_kind"]))
+                if idx >= 0:
+                    self.acid_kind_combo.setCurrentIndex(idx)
+            if isinstance(context.get("acid_concentration"), (int, float)):
+                self.acid_conc_spin.setValue(float(context["acid_concentration"]))
+            if isinstance(context.get("acid_volume_ml"), (int, float)):
+                self.acid_volume_spin.setValue(float(context["acid_volume_ml"]))
+            if isinstance(context.get("acid_protons"), (int, float)):
+                self.protons_spin.setValue(int(context["acid_protons"]))
+            kas = context.get("acid_kas") or []
+            if len(kas) >= 1 and kas[0] is not None:
+                self.ka1_edit.setText(f"{float(kas[0]):.6g}")
+            if len(kas) >= 2 and kas[1] is not None:
+                self.ka2_edit.setText(f"{float(kas[1]):.6g}")
+            if context.get("base_name"):
+                self.base_name_edit.setText(str(context["base_name"]))
+            if context.get("base_kind"):
+                idx = self.base_kind_combo.findData(str(context["base_kind"]))
+                if idx >= 0:
+                    self.base_kind_combo.setCurrentIndex(idx)
+            if isinstance(context.get("base_concentration"), (int, float)):
+                self.base_conc_spin.setValue(float(context["base_concentration"]))
+            if isinstance(context.get("base_hydroxides"), (int, float)):
+                self.hydroxide_spin.setValue(int(context["base_hydroxides"]))
+            if context.get("base_kb") is not None:
+                try:
+                    self.kb_edit.setText(f"{float(context['base_kb']):.6g}")
+                except (TypeError, ValueError):
+                    pass
+            if context.get("indicator"):
+                idx = self.indicator_combo.findData(str(context["indicator"]))
+                if idx >= 0:
+                    self.indicator_combo.setCurrentIndex(idx)
+            if isinstance(context.get("temperature_c"), (int, float)):
+                self.temperature_spin.setValue(float(context["temperature_c"]))
+        finally:
+            self._building = False
+
     def set_curve(self, curve: dict, state: dict = None):
         state = state or {}
         self.chart.set_curve(
