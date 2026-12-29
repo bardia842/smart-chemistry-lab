@@ -22,3 +22,10 @@ config.local.*
 .DS_Store
 Thumbs.db
 docs/screenshots/*.tmp
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/*.exe
+src-tauri/binaries/chemistry-engine-*
+*.tsbuildinfo
