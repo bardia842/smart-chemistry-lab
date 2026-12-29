@@ -234,6 +234,7 @@ class Engine:
             "materials.update": self._materials_update,
             "materials.delete": self._materials_delete,
             "materials.import": self._materials_import,
+            "materials.importRows": self._materials_import_rows,
             "materials.export": self._materials_export,
             "ai.ask": self._ai_ask,
             "ai.newSession": self._ai_new_session,
@@ -387,6 +388,41 @@ class Engine:
     def _materials_delete(self, params):
         self.controller.delete_material(int((params or {}).get("id")))
         return {"deleted": True}
+
+    def _materials_import_rows(self, params):
+        from modules.chemical_database.models import Material
+
+        rows = (params or {}).get("rows") or []
+        imported = 0
+        errors = []
+        for row in rows:
+            if not isinstance(row, dict) or not str(row.get("name") or "").strip():
+                errors.append("row without name skipped")
+                continue
+
+            def _float(key):
+                value = row.get(key)
+                return None if value in (None, "") else float(value)
+
+            material = Material(
+                name=str(row["name"]).strip(),
+                formula=row.get("formula") or row.get("molecular_formula"),
+                smiles=row.get("smiles") or row.get("canonical_smiles"),
+                molar_mass=_float("molar_mass") if row.get("molar_mass") is not None else _float("molecular_weight"),
+                category=row.get("category") or "other",
+                is_acid=bool(row.get("is_acid")),
+                is_base=bool(row.get("is_base")),
+                ka=_float("ka"),
+                kb=_float("kb"),
+                color=row.get("color") or "#4aa3ff",
+                hazard=row.get("hazard") or "",
+                source=row.get("source") or "import",
+                confidence=row.get("confidence") or "user",
+                active=True,
+            )
+            self.controller.db.upsert_material(material)
+            imported += 1
+        return {"imported": imported, "errors": errors[:5]}
 
     def _materials_import(self, params):
         from modules.chemical_database.models import Material
