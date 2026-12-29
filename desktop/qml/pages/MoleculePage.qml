@@ -155,13 +155,14 @@ Item {
 
         // ---- Side panel ---------------------------------------------------------------
         ScrollView {
+            id: molSideScroll
             Layout.fillHeight: true
             Layout.preferredWidth: 340
             Layout.minimumWidth: 300
             clip: true
 
             ColumnLayout {
-                width: parent.width
+                width: molSideScroll.width
                 spacing: Theme.spLg
 
                 AppCard {

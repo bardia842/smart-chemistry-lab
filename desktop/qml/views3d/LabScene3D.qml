@@ -60,11 +60,11 @@ Item {
             color: "#BFD9FF"
         }
 
-        PointLight {
-            position: Qt.vector3d(0, 95, 55)
-            brightness: 30
-            color: "#FFF2D9"
-        }
+        // Qt Quick 3D built-in primitives are 100 units wide; the scene below
+        // is authored in "unit" coordinates, so scale the whole world by 0.01.
+        Node {
+            id: worldRoot
+            scale: Qt.vector3d(0.01, 0.01, 0.01)
 
         // -- bench -------------------------------------------------------------
         Node {
@@ -463,16 +463,18 @@ Item {
             }
         }
 
+        } // worldRoot
+
         Node {
             id: cameraOrigin
-            position: Qt.vector3d(0, 10, 0)
+            position: Qt.vector3d(0, 0.12, 0)
             eulerRotation: Qt.vector3d(-24, 32, 0)
 
             PerspectiveCamera {
                 id: orbitCamera
-                z: 68
-                clipNear: 0.1
-                clipFar: 500
+                z: 0.95
+                clipNear: 0.01
+                clipFar: 50
             }
         }
 
@@ -539,7 +541,7 @@ Item {
     }
 
     function applyPreset(name) {
-        orbitCamera.z = 68
+        orbitCamera.z = 0.95
         if (name === "front") {
             cameraOrigin.eulerRotation = Qt.vector3d(-12, 0, 0)
         } else if (name === "top") {

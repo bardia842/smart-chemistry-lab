@@ -16,7 +16,7 @@ Item {
 
     signal atomClicked(int index, string element)
 
-    readonly property real sceneScale: 8
+    readonly property real unit: 0.08   // world units per angstrom (primitives are 100 units wide)
 
     function elementColor(el) {
         switch ((el || "").toUpperCase()) {
@@ -90,7 +90,6 @@ Item {
             position: Qt.vector3d(0, 0, 0)
 
             // scale SDF angstrom coordinates to scene units
-            scale: Qt.vector3d(root.sceneScale, root.sceneScale, root.sceneScale)
 
             Repeater3D {
                 model: root.atoms
@@ -105,11 +104,11 @@ Item {
                     readonly property real r: root.elementRadius(el)
                     readonly property real displayR: root.mode === "spaceFilling" ? r * 1.9 : r
 
-                    position: Qt.vector3d(ax, ay, az)
+                    position: Qt.vector3d(ax * root.unit, ay * root.unit, az * root.unit)
 
                     Model {
                         source: "#Sphere"
-                        scale: Qt.vector3d(displayR, displayR, displayR)
+                        scale: Qt.vector3d(displayR * root.unit * 0.02, displayR * root.unit * 0.02, displayR * root.unit * 0.02)
                         materials: PrincipledMaterial {
                             baseColor: root.elementColor(el)
                             roughness: el === "H" ? 0.25 : 0.35
@@ -130,8 +129,8 @@ Item {
                     required property var modelData
                     readonly property var atomA: root.atoms[modelData.a]
                     readonly property var atomB: root.atoms[modelData.b]
-                    readonly property var pa: atomA ? Qt.vector3d(atomA.x || 0, atomA.y || 0, atomA.z || 0) : Qt.vector3d(0, 0, 0)
-                    readonly property var pb: atomB ? Qt.vector3d(atomB.x || 0, atomB.y || 0, atomB.z || 0) : Qt.vector3d(0, 0, 0)
+                    readonly property var pa: atomA ? Qt.vector3d((atomA.x || 0) * root.unit, (atomA.y || 0) * root.unit, (atomA.z || 0) * root.unit) : Qt.vector3d(0, 0, 0)
+                    readonly property var pb: atomB ? Qt.vector3d((atomB.x || 0) * root.unit, (atomB.y || 0) * root.unit, (atomB.z || 0) * root.unit) : Qt.vector3d(0, 0, 0)
                     readonly property real len: pa.distanceTo(pb)
                     readonly property real order: modelData.order || 1
                     readonly property real radius: root.mode === "stick" ? 0.15 : 0.085
@@ -157,7 +156,7 @@ Item {
 
                     Model {
                         source: "#Cylinder"
-                        scale: Qt.vector3d(radius, len, radius)
+                        scale: Qt.vector3d(radius * root.unit * 0.02, len / 100, radius * root.unit * 0.02)
                         materials: PrincipledMaterial {
                             baseColor: "#94A3B8"
                             roughness: 0.35
@@ -169,8 +168,8 @@ Item {
                     Model {
                         visible: order >= 2 && root.mode !== "stick"
                         source: "#Cylinder"
-                        position: Qt.vector3d(0.14, 0, 0)
-                        scale: Qt.vector3d(radius * 0.8, len * 0.94, radius * 0.8)
+                        position: Qt.vector3d(0.14 * root.unit, 0, 0)
+                        scale: Qt.vector3d(radius * 0.8 * root.unit * 0.02, len * 0.94 / 100, radius * 0.8 * root.unit * 0.02)
                         materials: PrincipledMaterial {
                             baseColor: "#94A3B8"
                             roughness: 0.35
@@ -187,9 +186,9 @@ Item {
 
             PerspectiveCamera {
                 id: molCamera
-                z: 42
-                clipNear: 0.1
-                clipFar: 500
+                z: 0.55
+                clipNear: 0.01
+                clipFar: 50
             }
         }
 

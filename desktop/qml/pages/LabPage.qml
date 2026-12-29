@@ -51,13 +51,14 @@ Item {
 
         // ---- Left column: setup + equipment (logical groups) ---------------------
         ScrollView {
+            id: labSetupScroll
             Layout.fillHeight: true
             Layout.preferredWidth: 330
             Layout.minimumWidth: 300
             clip: true
 
             ColumnLayout {
-                width: parent.width
+                width: labSetupScroll.width
                 spacing: Theme.spLg
 
                 AppCard {

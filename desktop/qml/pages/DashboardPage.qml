@@ -20,11 +20,12 @@ Item {
     }
 
     ScrollView {
+        id: dashScroll
         anchors.fill: parent
         clip: true
 
         ColumnLayout {
-            width: parent.width
+            width: dashScroll.width
             spacing: Theme.spLg
 
             // Title block

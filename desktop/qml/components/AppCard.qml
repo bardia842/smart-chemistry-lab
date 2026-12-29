@@ -12,6 +12,10 @@ Rectangle {
     color: Theme.surface
     border.color: Theme.border
     border.width: 1
+    // Report a size hint derived from the content so parent layouts size
+    // the card to its contents instead of collapsing it to zero height.
+    implicitWidth: inner.implicitWidth + padding * 2
+    implicitHeight: inner.implicitHeight + padding * 2
 
     ColumnLayout {
         id: inner

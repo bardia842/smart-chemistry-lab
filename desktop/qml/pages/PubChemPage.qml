@@ -271,12 +271,13 @@ Item {
             }
 
             ScrollView {
+                id: pubDetailScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
 
                 ColumnLayout {
-                    width: parent.width
+                    width: pubDetailScroll.width
                     spacing: Theme.spMd
 
                     // Overview tab

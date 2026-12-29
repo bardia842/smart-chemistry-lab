@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTimer>
@@ -114,6 +115,13 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
+    // The Theme singleton lives in its own context where the `bridge`
+    // context property is not reliably visible, so also register the bridge
+    // as a typed QML singleton (referenced as `Bridge` from Theme.qml).
+    qmlRegisterSingletonInstance(&bridge, "SmartChemistryLab", 1, 0, "Bridge");
+    qDebug() << "[diag] bridge.dark=" << bridge.dark()
+             << "bridge.locale=" << bridge.locale()
+             << "bridge.fontScale=" << bridge.fontScale();
 
     // The QML module files keep their source-relative path below the module
     // URI directory (e.g. /qt/qml/SmartChemistryLab/qml/Main.qml). Try the
