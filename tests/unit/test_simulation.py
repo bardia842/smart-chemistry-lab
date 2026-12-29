@@ -14,7 +14,10 @@ def test_strong_acid_strong_base_reaches_neutral_at_equivalence():
     state = sim.add_to_equivalence()
     assert state["added_ml"] == pytest.approx(25.0)
     assert state["ph"] == pytest.approx(7.0, abs=0.05)
-    assert state["indicator_color"] == "#f783ac"
+    assert state["indicator_color"] == "#f1f3f5"
+    excess_state = sim.add_base(1.0)
+    assert excess_state["ph"] > 8.2
+    assert excess_state["indicator_color"] == "#f783ac"
 
 
 def test_simulation_records_measurements_and_updates_burette():
