@@ -114,7 +114,7 @@ ApplicationWindow {
                         AppIcon {
                             anchors.centerIn: parent
                             name: "flask"
-                            color: Theme.onPrimary
+                            color: Theme.textOnPrimary
                             iconSize: 22
                         }
                     }

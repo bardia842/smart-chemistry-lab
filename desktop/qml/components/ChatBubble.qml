@@ -71,7 +71,7 @@ Item {
                 Text {
                     visible: root.isUser && !root.isLoading
                     text: root.body
-                    color: Theme.onPrimary
+                    color: Theme.textOnPrimary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.body.size
                     wrapMode: Text.WordWrap

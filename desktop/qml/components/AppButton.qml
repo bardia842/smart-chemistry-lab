@@ -45,7 +45,7 @@ Button {
         Text {
             visible: root.isBusy
             text: "◌"
-            color: root.variant === "primary" ? Theme.onPrimary : Theme.textPrimary
+            color: root.variant === "primary" ? Theme.textOnPrimary : Theme.textPrimary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.button.size
             anchors.verticalCenter: parent.verticalCenter
@@ -63,7 +63,7 @@ Button {
                 if (!root.enabled)
                     return Theme.textMuted;
                 if (root.variant === "primary" || root.variant === "danger")
-                    return Theme.onPrimary;
+                    return Theme.textOnPrimary;
                 if (root.variant === "ghost")
                     return Theme.primary;
                 return Theme.textPrimary;

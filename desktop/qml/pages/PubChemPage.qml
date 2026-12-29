@@ -250,7 +250,7 @@ Item {
                             id: tabText
                             anchors.centerIn: parent
                             text: Theme.rtl ? modelData.fa : modelData.en
-                            color: root.detailTab === modelData.key ? Theme.onPrimary : Theme.textSecondary
+                            color: root.detailTab === modelData.key ? Theme.textOnPrimary : Theme.textSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.secondary.size
                             font.weight: 600

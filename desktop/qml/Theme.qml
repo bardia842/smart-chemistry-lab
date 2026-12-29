@@ -32,7 +32,7 @@ QtObject {
     readonly property color warning: dark ? "#FBBF24" : "#D97706"
     readonly property color danger:  dark ? "#F87171" : "#DC2626"
     readonly property color info:    dark ? "#60A5FA" : "#2563EB"
-    readonly property color onPrimary: "#FFFFFF"
+    readonly property color textOnPrimary: "#FFFFFF"
 
     // -- typography (docs/TYPOGRAPHY.md) -------------------------------------------
     readonly property string fontFamily: "Vazirmatn"

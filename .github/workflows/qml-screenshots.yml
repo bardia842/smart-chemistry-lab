@@ -98,7 +98,7 @@ jobs:
             for theme in dark light; do
               out="$PWD/docs/screenshots/qml/${page}_${theme}.png"
               echo "=== capture $page ($theme) ==="
-              rm -f shots-tmp/shot.db
+              rm -f shots-tmp/shot.db "$out"
               timeout 60 xvfb-run -a -s "-screen 0 1600x1000x24" \
                 "$APP" --screenshot "$out" --page "$page" --theme "$theme" --locale fa \
                 --db "$PWD/shots-tmp/shot.db" \

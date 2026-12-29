@@ -99,7 +99,7 @@ ColumnLayout {
                     }
                     contentItem: Text {
                         text: modelData
-                        color: highlighted ? Theme.onPrimary : Theme.textPrimary
+                        color: highlighted ? Theme.textOnPrimary : Theme.textPrimary
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.input.size
                         verticalAlignment: Text.AlignVCenter

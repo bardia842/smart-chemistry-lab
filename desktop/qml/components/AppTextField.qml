@@ -40,7 +40,7 @@ ColumnLayout {
             color: Theme.textPrimary
             placeholderTextColor: Theme.textMuted
             selectionColor: Theme.primary
-            selectedTextColor: Theme.onPrimary
+            selectedTextColor: Theme.textOnPrimary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.input.size
             leftPadding: Theme.spMd

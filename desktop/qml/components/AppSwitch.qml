@@ -29,7 +29,7 @@ RowLayout {
                 radius: 9
                 anchors.verticalCenter: parent.verticalCenter
                 x: toggle.checked ? parent.width - width - 3 : 3
-                color: Theme.onPrimary
+                color: Theme.textOnPrimary
                 Behavior on x { NumberAnimation { duration: Theme.animFast; easing.type: Theme.animCurve } }
             }
         }
