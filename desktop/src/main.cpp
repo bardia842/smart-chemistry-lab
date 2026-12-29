@@ -114,7 +114,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("bridge"), &bridge);
 
-    const QUrl url(QStringLiteral("qrc:/qt/qml/SmartChemistryLab/Main.qml"));
+    const QUrl url(QStringLiteral("qrc:/SmartChemistryLab/Main.qml"));
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         []() { QCoreApplication::exit(-1); }, Qt::QueuedConnection);

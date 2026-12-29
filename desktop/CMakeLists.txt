@@ -60,7 +60,7 @@ qt_add_qml_module(SmartChemistryLab
     URI SmartChemistryLab
     VERSION 1.0
     QML_FILES ${QML_FILES}
-    RESOURCE_PREFIX "/qt/qml"
+    RESOURCE_PREFIX "/"
 )
 
 target_link_libraries(SmartChemistryLab
