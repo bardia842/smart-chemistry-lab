@@ -384,29 +384,48 @@ class LabSceneGLWidget(QOpenGLWidget):
                 return "#version 330 core\n" + body
 
             # Some platforms (ANGLE on Windows) report a desktop context while
-            # only accepting GLSL ES shaders (sometimes only ES 1.00), so try
-            # the detected dialect first and fall back to the others.
-            es300 = (_adapt(_VERT, True), _adapt(_FRAG, True))
-            desktop = (_adapt(_VERT, False), _adapt(_FRAG, False))
+            # only accepting GLSL ES shaders (sometimes only ES 1.00), and Qt
+            # may prepend its own version header, so try several dialects:
+            # detected one first, then the others. Errors are kept for logs.
+            def _body(source):
+                return "\n".join(
+                    line for line in source.splitlines() if not line.strip().startswith("#version")
+                )
+
+            vert_body = _body(_VERT)
+            frag_body = _body(_FRAG)
+            no_version = (vert_body, frag_body)
+            es300 = (
+                "#version 300 es\n" + vert_body,
+                "#version 300 es\nprecision highp float;\n" + frag_body,
+            )
+            desktop = ("#version 330 core\n" + vert_body, "#version 330 core\n" + frag_body)
             es100 = (_VERT_ES1, _FRAG_ES1)
-            candidates = [es300, es100, desktop] if is_es else [desktop, es300, es100]
+            named = [("noversion", no_version), ("es300", es300), ("desktop", desktop), ("es100", es100)]
+            if not is_es:
+                named = [named[2], named[0], named[1], named[3]]
             self._program = None
-            last_log = ""
-            for vert_src, frag_src in candidates:
+            logs = []
+            for cand_name, (vert_src, frag_src) in named:
                 program = QOpenGLShaderProgram(self)
                 program.bindAttributeLocation("aPos", 0)
                 program.bindAttributeLocation("aNorm", 1)
                 ok = program.addShaderFromSourceCode(QOpenGLShader.Vertex, vert_src)
-                ok = ok and program.addShaderFromSourceCode(QOpenGLShader.Fragment, frag_src)
-                ok = ok and program.link()
+                stage = "vertex"
+                if ok:
+                    stage = "fragment"
+                    ok = program.addShaderFromSourceCode(QOpenGLShader.Fragment, frag_src)
+                if ok:
+                    stage = "link"
+                    ok = program.link()
                 if ok:
                     self._program = program
                     break
-                last_log = program.log()
+                logs.append(f"{cand_name}@{stage}: {program.log().strip()}")
                 program.setParent(None)
                 program.deleteLater()
             if self._program is None:
-                raise RuntimeError(last_log or "shader compilation failed")
+                raise RuntimeError(" | ".join(logs)[:900] or "shader compilation failed")
             for name, (verts, indices) in self._mesh_data.items():
                 vao = QOpenGLVertexArrayObject()
                 vao.create()
