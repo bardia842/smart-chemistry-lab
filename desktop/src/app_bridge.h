@@ -3,6 +3,7 @@
 #include "engine_client.h"
 
 #include <QHash>
+#include <QJsonArray>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -204,7 +205,8 @@ private:
         int numberId = 0;         // generic id param
     };
 
-    int send(PendingKind kind, const QString &method, const QJsonObject &params, const Pending &extra = {});
+    int send(PendingKind kind, const QString &method, const QJsonObject &params);
+    int send(PendingKind kind, const QString &method, const QJsonObject &params, const Pending &extra);
     void handleResult(int id, const QJsonObject &result);
     void handleFailure(int id, const QString &error);
     void applyLabResult(const QJsonObject &result);

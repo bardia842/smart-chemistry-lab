@@ -68,6 +68,11 @@ void AppBridge::setFontScale(double scale)
     persistSettings();
 }
 
+int AppBridge::send(PendingKind kind, const QString &method, const QJsonObject &params)
+{
+    return send(kind, method, params, Pending());
+}
+
 int AppBridge::send(PendingKind kind, const QString &method, const QJsonObject &params, const Pending &extra)
 {
     Pending pending = extra;
@@ -287,10 +292,6 @@ void AppBridge::openExperiment(int id)
     Pending extra;
     extra.numberId = id;
     send(PendingKind::HistoryGet, QStringLiteral("history.get"), params, extra);
-}
-
-void AppBridge::openExperimentUnusedPlaceholder()
-{
 }
 
 void AppBridge::deleteExperiment(int id)
