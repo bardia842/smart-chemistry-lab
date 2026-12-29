@@ -2,9 +2,7 @@ import json
 
 from .context_manager import ContextManager
 from .providers import get_provider
-from ..chemistry_engine.titration import solve_mixture_ph
-from ..chemistry_engine.constants import WATER_KW_25C
-from ..chemistry_engine.ph_calculator import ph_from_h
+from ..virtual_lab.simulation import kw_at_temperature, solve_acid_base_ph
 
 
 class Assistant:
@@ -104,8 +102,15 @@ class Assistant:
             return json.loads(candidate)
         except json.JSONDecodeError:
             start = candidate.find("{")
+            if start == -1:
+                return None
+            try:
+                parsed, _end = json.JSONDecoder().raw_decode(candidate[start:])
+                return parsed
+            except json.JSONDecodeError:
+                pass
             end = candidate.rfind("}")
-            if start != -1 and end != -1 and end > start:
+            if end != -1 and end > start:
                 try:
                     return json.loads(candidate[start:end + 1])
                 except json.JSONDecodeError:

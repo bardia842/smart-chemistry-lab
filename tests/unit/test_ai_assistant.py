@@ -109,6 +109,17 @@ def test_guest_provider_reconstructs_patch_append_frames():
     assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
 
 
+def test_guest_provider_ignores_non_text_patch_appends():
+    frames = [
+        {"o": "append", "p": "/message/content/parts/0", "v": "Hello "},
+        {"o": "patch", "v": [
+            {"o": "append", "p": "/message/metadata/genui", "v": "DIL.render(junk)"},
+            {"o": "append", "p": "/message/content/parts/0", "v": "world"},
+        ]},
+    ]
+    assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
+
+
 def test_guest_provider_reconstructs_mixed_frame_shapes():
     frames = [
         "unexpected-string-frame",
@@ -116,6 +127,11 @@ def test_guest_provider_reconstructs_mixed_frame_shapes():
         {"o": "append", "p": "/message/content/parts/0", "v": "world"},
     ]
     assert GuestChatGPTProvider._reconstruct(frames) == "Hello world"
+
+
+def test_assistant_safe_parse_ignores_trailing_junk():
+    text = '{"topic": "acid_base_neutralization", "status": "complete"}DIL.render(junk)'
+    assert Assistant._safe_parse(text) == {"topic": "acid_base_neutralization", "status": "complete"}
 
 
 class _FakeResponse:

@@ -93,7 +93,13 @@ class ContextManager:
         return "\n".join(lines)
 
     def build_messages(self, experiment_context: dict, question: str, session_id: str = None):
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        system_content = (
+            SYSTEM_PROMPT
+            + "\nپاسخ را فقط به‌صورت یک شیء JSON معتبر، بدون Markdown و بدون هیچ متن اضافی برگردان. "
+            + "همه کلیدهای ساختار زیر را با همان نام‌ها پر کن و explanation_fa را به فارسی بنویس:\n"
+            + json.dumps(OUTPUT_CONTRACT, ensure_ascii=False)
+        )
+        messages = [{"role": "system", "content": system_content}]
         rich_prompt = self.build_user_prompt(experiment_context, question)
         history = []
         if session_id and self.db is not None:

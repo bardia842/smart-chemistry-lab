@@ -4,7 +4,6 @@ import numpy as np
 from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QMatrix4x4, QPainter, QSurfaceFormat, QVector3D, QVector4D
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from PySide6.QtWidgets import QLabel
 
 from app.styles.theme import FONT_FAMILY
 
@@ -256,22 +255,9 @@ class LabSceneGLWidget(QOpenGLWidget):
         fmt.setDepthBufferSize(24)
         fmt.setSwapBehavior(QSurfaceFormat.DoubleBuffer)
         self.setFormat(fmt)
-        self.setMinimumSize(430, 230)
+        self.setMinimumSize(320, 200)
         self.setFocusPolicy(Qt.StrongFocus)
         self._gl_error = ""
-        self.ph_badge = QLabel("pH --", self)
-        self.ph_badge.setAlignment(Qt.AlignCenter)
-        self.ph_badge.setStyleSheet(
-            "background-color: rgba(8, 15, 28, 170); color: #E7EFFA; border-radius: 9px; "
-            f"font-family: '{FONT_FAMILY}'; font-size: 13px; font-weight: 800; padding: 4px 10px;"
-        )
-        self.ph_badge.setFixedSize(108, 34)
-        self.hint_label = QLabel("بکشید تا بچرخد • اسکرول برای بزرگ‌نمایی • دوبار کلیک: بازنشانی نما", self)
-        self.hint_label.setStyleSheet(
-            f"font-family: '{FONT_FAMILY}'; font-size: 11px; color: rgba(210, 225, 245, 190); background: transparent;"
-        )
-        self.ph_badge.raise_()
-        self.hint_label.raise_()
         self._dark = True
         self.state = {}
         self.azimuth = 28.0
@@ -312,9 +298,6 @@ class LabSceneGLWidget(QOpenGLWidget):
 
     def set_state(self, state: dict):
         self.state = state or {}
-        pH_text = self.state.get("pH_text") or self.state.get("ph_text")
-        if pH_text:
-            self.ph_badge.setText(str(pH_text))
         self.update()
 
     def set_theme_mode(self, dark: bool = True):
@@ -340,6 +323,8 @@ class LabSceneGLWidget(QOpenGLWidget):
 
     def initializeGL(self):
         if GL is None:
+            self._prepared = False
+            self._gl_error = "PyOpenGL unavailable"
             return
         self._gl_error = ""
         try:
@@ -377,7 +362,6 @@ class LabSceneGLWidget(QOpenGLWidget):
         except Exception as exc:
             self._prepared = False
             self._gl_error = f"{type(exc).__name__}: {exc}"
-        self._position_labels()
 
     def _draw(self, name, model, color, mvp):
         entry = self._meshes.get(name)
@@ -505,16 +489,6 @@ class LabSceneGLWidget(QOpenGLWidget):
         painter.setFont(hint_font)
         painter.setPen(QColor(210, 225, 245, 180))
         painter.drawText(14, max(24, self.height() - 14), "بکشید تا بچرخد • اسکرول برای بزرگ‌نمایی • دوبار کلیک: بازنشانی نما")
-        self._position_labels()
-
-    def _position_labels(self):
-        w = max(self.width(), 1)
-        self.ph_badge.move(max(8, w - self.ph_badge.width() - 8), 8)
-        self.hint_label.move(10, max(0, self.height() - self.hint_label.height() - 8))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._position_labels()
 
     def _draw_fallback(self, painter: QPainter):
         w, h = max(1, self.width()), max(1, self.height())

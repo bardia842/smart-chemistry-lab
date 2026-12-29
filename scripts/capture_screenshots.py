@@ -8,10 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-if sys.platform.startswith("win"):
-    os.environ.pop("QT_QPA_PLATFORM", None)
-else:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QFontDatabase, QPainter
@@ -106,6 +103,21 @@ def seed_preview_state(window: MainWindow):
     )
 
 
+def _image_has_content(image) -> bool:
+    if image.isNull() or image.width() <= 0 or image.height() <= 0:
+        return False
+    colors = set()
+    step_x = max(1, image.width() // 24)
+    step_y = max(1, image.height() // 24)
+    for y in range(0, image.height(), step_y):
+        for x in range(0, image.width(), step_x):
+            color = image.pixelColor(x, y)
+            colors.add((color.red(), color.green(), color.blue()))
+            if len(colors) > 6:
+                return True
+    return len(colors) > 2
+
+
 def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900), dark=True):
     apply_theme(app, "dark" if dark else "light")
     window.lab_panel.set_theme_mode(dark)
@@ -119,17 +131,51 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
     for _ in range(3):
         app.processEvents()
     time.sleep(0.7 if sys.platform.startswith("win") else 0.1)
+    for _ in range(3):
+        app.processEvents()
     path.parent.mkdir(parents=True, exist_ok=True)
     pixmap = window.grab()
-    try:
-        scene = window.lab_panel.scene
-        framebuffer = scene.grabFramebuffer()
-        if not framebuffer.isNull():
-            painter = QPainter(pixmap)
-            painter.drawPixmap(scene.mapTo(window, QPoint(0, 0)), framebuffer)
-            painter.end()
-    except Exception as exc:
-        print(f"framebuffer composite skipped: {exc}")
+    scene = window.lab_panel.scene
+    print(
+        "[capture] platform="
+        f"{os.environ.get('QT_QPA_PLATFORM')} scene_prepared={getattr(scene, '_prepared', None)} "
+        f"gl_error={getattr(scene, '_gl_error', '')!r} scene_size={scene.width()}x{scene.height()}",
+        flush=True,
+    )
+    if page_index == 0:
+        origin = scene.mapTo(window, QPoint(0, 0))
+        composited = False
+        try:
+            framebuffer = scene.grabFramebuffer()
+            has_content = _image_has_content(framebuffer) if not framebuffer.isNull() else False
+            print(
+                f"[capture] framebuffer_null={framebuffer.isNull()} has_content={has_content} "
+                f"size={framebuffer.width()}x{framebuffer.height()}",
+                flush=True,
+            )
+            if getattr(scene, "_prepared", False) and has_content:
+                painter = QPainter(pixmap)
+                painter.drawPixmap(origin, framebuffer)
+                painter.translate(origin)
+                scene._draw_overlay(painter)
+                painter.end()
+                composited = True
+        except Exception as exc:
+            print(f"framebuffer composite skipped: {exc}", flush=True)
+        if not composited:
+            try:
+                painter = QPainter(pixmap)
+                painter.translate(origin)
+                scene._draw_fallback(painter)
+                scene._draw_overlay(painter)
+                painter.end()
+                print(
+                    "[capture] used painter fallback for lab scene "
+                    "(GL framebuffer unavailable in this runner)",
+                    flush=True,
+                )
+            except Exception as exc:
+                print(f"fallback composite skipped: {exc}", flush=True)
     pixmap.save(str(path))
     print(f"saved {path} ({pixmap.width()}x{pixmap.height()})")
 

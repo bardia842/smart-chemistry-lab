@@ -239,48 +239,109 @@ class GuestChatGPTProvider(AIProvider):
         return body, message_id
 
     @staticmethod
+    def _is_text_path(path):
+        path = str(path or "")
+        return path in ("", "/message/content/parts/0") or path.endswith("/message/content/parts/0")
+
+    @staticmethod
     def _flatten_frames(frames):
         flattened = []
-        for frame in frames:
+        for frame in frames or []:
             if isinstance(frame, dict) and frame.get("o") == "patch" and isinstance(frame.get("v"), list):
                 flattened.extend(GuestChatGPTProvider._flatten_frames(frame["v"]))
-            elif isinstance(frame, dict) and frame.get("o") in ("append", "patch_append") and isinstance(frame.get("v"), str):
+            elif (
+                isinstance(frame, dict)
+                and frame.get("o") in ("append", "patch_append")
+                and isinstance(frame.get("v"), str)
+                and GuestChatGPTProvider._is_text_path(frame.get("p", ""))
+            ):
                 flattened.append({"text": frame["v"]})
             else:
                 flattened.append(frame)
         return flattened
 
     @staticmethod
+    def _parts0_from_message(message_obj):
+        if not isinstance(message_obj, dict):
+            return None
+        content = message_obj.get("content")
+        if isinstance(content, dict):
+            parts = content.get("parts")
+            if isinstance(parts, list) and parts and isinstance(parts[0], str):
+                return parts[0]
+        return None
+
+    @staticmethod
+    def _apply_frames(frames):
+        text = ""
+        message_state = {}
+
+        def set_from_message(msg):
+            nonlocal text, message_state
+            if isinstance(msg, dict) and msg:
+                message_state = msg
+                part0 = GuestChatGPTProvider._parts0_from_message(msg)
+                if part0:
+                    text = part0
+
+        def apply(item):
+            nonlocal text, message_state
+            if not isinstance(item, dict):
+                return
+            op = item.get("o")
+            path = item.get("p", "") or ""
+            value = item.get("v")
+            if op == "patch" and isinstance(value, list):
+                for sub in value:
+                    apply(sub)
+                return
+            if op in ("append", "patch_append"):
+                if isinstance(value, str) and GuestChatGPTProvider._is_text_path(path):
+                    text += value
+                return
+            if op in ("add", "replace", "set"):
+                if path == "/message" and isinstance(value, dict):
+                    set_from_message(value)
+                elif GuestChatGPTProvider._is_text_path(path) and isinstance(value, str):
+                    text = value
+                elif path == "/message/content/parts" and isinstance(value, list) and value and isinstance(value[0], str):
+                    text = value[0]
+                elif path == "/message/content" and isinstance(value, dict):
+                    parts = value.get("parts")
+                    if isinstance(parts, list) and parts and isinstance(parts[0], str):
+                        text = parts[0]
+                return
+            if op:
+                return
+            if isinstance(item.get("message"), dict):
+                set_from_message(item["message"])
+                return
+            if isinstance(item.get("content"), dict):
+                part0 = GuestChatGPTProvider._parts0_from_message(item)
+                if part0:
+                    text = part0
+                return
+            for key in ("text", "delta"):
+                val = item.get(key)
+                if isinstance(val, str) and val:
+                    if text and val.startswith(text):
+                        text = val
+                    elif text and val in text and len(val) > 20:
+                        pass
+                    else:
+                        text += val
+                    return
+            if isinstance(value, str) and value:
+                text += value
+
+        for frame in frames or []:
+            apply(frame)
+        return text.strip(), message_state
+
+    @staticmethod
     def _reconstruct(frames):
-        result = ""
-        frames = GuestChatGPTProvider._flatten_frames(frames)
-        for frame in frames:
-            if not isinstance(frame, dict):
-                continue
-            message_obj = frame.get("message") if isinstance(frame.get("message"), dict) else {}
-            ftype = frame.get("type") or message_obj.get("status")
-            content_obj = message_obj.get("content") if isinstance(message_obj.get("content"), dict) else {}
-            message_parts = content_obj.get("parts") or [None]
-            top_content = frame.get("content") if isinstance(frame.get("content"), dict) else {}
-            top_parts = top_content.get("parts") or [None]
-            content = (
-                frame.get("text")
-                or frame.get("delta")
-                or message_parts[0]
-                or top_parts[0]
-                or frame.get("v")
-            )
-            if not isinstance(content, str) or not content:
-                continue
-            if ftype == "snapshot":
-                result = content
-            elif result and content.startswith(result):
-                result = content
-            elif result and content in result and len(content) > 20:
-                continue
-            else:
-                result += content
-        return result.strip()
+        text, _state = GuestChatGPTProvider._apply_frames(frames)
+        return text
 
     def complete(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
         self._require_sentinel()
@@ -317,7 +378,12 @@ class GuestChatGPTProvider(AIProvider):
             if parent:
                 new_parent = parent
             frames.append(frame)
-        text = self._reconstruct(frames)
+        text, message_state = self._apply_frames(frames)
+        if isinstance(message_state, dict):
+            if message_state.get("conversation_id"):
+                new_conv_id = message_state["conversation_id"]
+            if message_state.get("id"):
+                new_parent = message_state["id"]
         return text, new_conv_id, new_parent
 
     def stream(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
