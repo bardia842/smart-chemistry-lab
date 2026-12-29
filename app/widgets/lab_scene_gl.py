@@ -434,7 +434,7 @@ class LabSceneGLWidget(QOpenGLWidget):
                 vbo.create()
                 vbo.bind()
                 vbo.allocate(int(verts.nbytes))
-                vbo.write(0, QByteArray(verts.tobytes()))
+                vbo.write(0, QByteArray(verts.tobytes()), len(verts) * verts.dtype.itemsize)
                 ibo = QOpenGLBuffer(QOpenGLBuffer.IndexBuffer)
                 ibo.create()
                 ibo.bind()
