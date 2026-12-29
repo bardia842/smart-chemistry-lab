@@ -1,4 +1,4 @@
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
