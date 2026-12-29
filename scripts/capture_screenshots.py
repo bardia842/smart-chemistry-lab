@@ -9,6 +9,7 @@ if str(ROOT) not in sys.path:
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from app.main_window import MainWindow
@@ -25,6 +26,7 @@ class FakeProvider:
 def capture(window, app, path: Path):
     window.show()
     app.processEvents()
+    app.processEvents()
     path.parent.mkdir(parents=True, exist_ok=True)
     pixmap = window.grab()
     pixmap.save(str(path))
@@ -33,6 +35,9 @@ def capture(window, app, path: Path):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Smart Chemistry Lab")
+    font_path = os.environ.get("SCIENTIFIC_LAB_FONT_PATH", "")
+    if font_path and Path(font_path).exists():
+        QFontDatabase.addApplicationFont(font_path)
     apply_theme(app, "dark")
     db_path = str(Path(tempfile.mkdtemp(prefix="smart-chemistry-lab-")) / "screenshots.db")
     window = MainWindow(db_path=db_path, provider=FakeProvider())

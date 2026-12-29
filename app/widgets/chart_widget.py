@@ -36,3 +36,8 @@ class ChartWidget(QWidget):
             self.axes.legend(loc="best", fontsize=8)
         self.figure.tight_layout()
         self.canvas.draw_idle()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.figure.tight_layout()
+        self.canvas.draw_idle()

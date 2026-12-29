@@ -29,6 +29,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Download Noto Naskh Arabic font
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" -OutFile "$env:RUNNER_TEMP\NotoNaskhArabic.ttf"
+          "SCIENTIFIC_LAB_FONT_PATH=$env:RUNNER_TEMP\NotoNaskhArabic.ttf" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
+
       - name: Capture GUI screenshots
         run: python scripts/capture_screenshots.py
 

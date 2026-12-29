@@ -2,7 +2,7 @@ LIGHT_QSS = """
 QWidget {
     background-color: #f4f6fb;
     color: #17233b;
-    font-family: "Segoe UI", Tahoma, sans-serif;
+    font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
     font-size: 13px;
 }
 QMainWindow::separator { background: #d7deeb; width: 2px; height: 2px; }
@@ -87,7 +87,7 @@ DARK_QSS = """
 QWidget {
     background-color: #0f172a;
     color: #e2e8f0;
-    font-family: "Segoe UI", Tahoma, sans-serif;
+    font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
     font-size: 13px;
 }
 QMainWindow::separator { background: #263449; width: 2px; height: 2px; }

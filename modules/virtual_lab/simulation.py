@@ -170,6 +170,7 @@ class LabSimulation:
             self.base = base
         self.added_ml = 0.0
         self.measurements = []
+        self.beaker.capacity_ml = max(self.acid.volume_ml * 3.0, 100.0)
         self.beaker.current_volume_ml = 0.0
         self.beaker.add(self.acid.volume_ml)
         self.burette.current_volume_ml = self.burette.capacity_ml
