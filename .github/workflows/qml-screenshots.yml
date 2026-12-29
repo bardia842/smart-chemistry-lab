@@ -65,7 +65,7 @@ jobs:
           pyinstaller --noconfirm --clean --onefile --name chemistry-engine \
             --paths . \
             --distpath dist-engine --workpath build-engine --specpath build-engine/spec \
-            --add-data "assets/fonts:assets/fonts" \
+            --add-data "${PWD}/assets/fonts:assets/fonts" \
             --hidden-import openpyxl \
             --collect-submodules app --collect-submodules modules --collect-submodules database \
             engine/engine_main.py
