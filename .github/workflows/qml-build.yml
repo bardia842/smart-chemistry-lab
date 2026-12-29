@@ -1,0 +1,150 @@
+name: QML Build (Qt 6.8 + Python engine)
+
+on:
+  push:
+    branches: [qml-rebuild, main]
+    paths:
+      - "desktop/**"
+      - "engine/**"
+      - "app/**"
+      - "modules/**"
+      - "database/**"
+      - "assets/fonts/**"
+      - ".github/workflows/qml-build.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "engine/**"
+      - ".github/workflows/qml-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: "6.8.3"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/requirements-engine.txt
+
+      - name: Install Qt 6.8 LTS
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+
+      - name: Install engine dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r engine/requirements-engine.txt
+
+      - name: Build Python engine (PyInstaller onefile)
+        shell: bash
+        run: |
+          mkdir -p dist-engine
+          pyinstaller --noconfirm --clean --onefile --name chemistry-engine \
+            --paths . \
+            --distpath dist-engine --workpath build-engine --specpath build-engine \
+            --add-data "assets/fonts;assets/fonts" \
+            --hidden-import openpyxl \
+            --collect-submodules app --collect-submodules modules --collect-submodules database \
+            engine/engine_main.py
+          ./dist-engine/chemistry-engine.exe --smoke --db build-engine/smoke.db
+
+      - name: Build Qt app (Release)
+        shell: bash
+        run: |
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j
+
+      - name: Assemble portable folder
+        shell: bash
+        run: |
+          cmake --install build --config Release --prefix dist
+          cp dist-engine/chemistry-engine.exe dist/bin/
+          ls dist/bin
+
+      - name: Smoke test (engine + app help)
+        shell: bash
+        run: |
+          ./dist/bin/chemistry-engine.exe --smoke --db dist/bin/smoke.db
+          ./dist/bin/SmartChemistryLab.exe --help || true
+
+      - name: Upload portable Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-chemistry-lab-windows-x64
+          path: dist/bin
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/requirements-engine.txt
+
+      - name: Install Qt 6.8 LTS
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtshadertools
+
+      - name: Install engine dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r engine/requirements-engine.txt
+
+      - name: Build Python engine (PyInstaller onefile)
+        run: |
+          mkdir -p dist-engine
+          pyinstaller --noconfirm --clean --onefile --name chemistry-engine \
+            --paths . \
+            --distpath dist-engine --workpath build-engine --specpath build-engine \
+            --add-data "assets/fonts:assets/fonts" \
+            --hidden-import openpyxl \
+            --collect-submodules app --collect-submodules modules --collect-submodules database \
+            engine/engine_main.py
+          ./dist-engine/chemistry-engine --smoke --db build-engine/smoke.db
+
+      - name: Build Qt app (Release)
+        run: |
+          cmake -S desktop -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+
+      - name: Assemble portable folder
+        run: |
+          cmake --install build --prefix dist
+          cp dist-engine/chemistry-engine dist/bin/
+          QT_QPA_PLATFORM=offscreen ./dist/bin/SmartChemistryLab --help || true
+          ./dist/bin/chemistry-engine --smoke --db dist/bin/smoke.db
+          ls dist/bin
+
+      - name: Upload portable Linux build
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-chemistry-lab-linux-x64
+          path: dist/bin
+          if-no-files-found: error
