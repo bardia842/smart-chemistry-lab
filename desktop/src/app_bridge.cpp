@@ -63,6 +63,25 @@ void AppBridge::setLocale(const QString &locale)
     persistSettings();
 }
 
+void AppBridge::setFontScale(double fontScale)
+{
+    const double bounded = qBound(0.85, fontScale, 1.4);
+    if (qFuzzyCompare(m_fontScale, bounded))
+        return;
+    m_fontScale = bounded;
+    emit fontScaleChanged();
+    persistSettings();
+}
+
+void AppBridge::setLocale(const QString &locale)
+{
+    if (m_locale == locale)
+        return;
+    m_locale = locale;
+    emit localeChanged();
+    persistSettings();
+}
+
 void AppBridge::setFontScale(double scale)
 {
     const double clamped = qBound(0.85, scale, 1.4);

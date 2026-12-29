@@ -1,15 +1,17 @@
 pragma Singleton
 import QtQuick
-import SmartChemistryLab 1.0
 
 QtObject {
     id: root
 
-    // -- mode inputs (from the C++ Bridge singleton; the `bridge` context
-    // property is not visible inside a singleton's own context)---------------
-    property bool dark: Bridge.dark
-    property string locale: Bridge.locale
-    property real fontScale: Bridge.fontScale
+    // -- mode inputs ----------------------------------------------------------
+    // Defaults match the host defaults; Main.qml binds these three properties
+    // to the C++ bridge (the `bridge` context property, which is visible in
+    // Main.qml but NOT reliably visible inside this singleton's own context,
+    // and importing our own module from here proved unreliable as well).
+    property bool dark: true
+    property string locale: "fa"
+    property real fontScale: 1.0
     property bool rtl: locale === "fa"
 
     Component.onCompleted: console.log("[diag] Theme dark=" + dark + " locale=" + locale + " fontScale=" + fontScale)

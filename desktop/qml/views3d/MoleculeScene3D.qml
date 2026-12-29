@@ -108,7 +108,7 @@ Item {
 
                     Model {
                         source: "#Sphere"
-                        scale: Qt.vector3d(displayR * root.unit * 0.02, displayR * root.unit * 0.02, displayR * root.unit * 0.02)
+                        scale: Qt.vector3d(displayR * root.unit * 0.013, displayR * root.unit * 0.013, displayR * root.unit * 0.013)
                         materials: PrincipledMaterial {
                             baseColor: root.elementColor(el)
                             roughness: el === "H" ? 0.25 : 0.35
@@ -156,7 +156,7 @@ Item {
 
                     Model {
                         source: "#Cylinder"
-                        scale: Qt.vector3d(radius * root.unit * 0.02, len / 100, radius * root.unit * 0.02)
+                        scale: Qt.vector3d(radius * root.unit * 0.03, len / 100, radius * root.unit * 0.03)
                         materials: PrincipledMaterial {
                             baseColor: "#94A3B8"
                             roughness: 0.35
@@ -169,7 +169,7 @@ Item {
                         visible: order >= 2 && root.mode !== "stick"
                         source: "#Cylinder"
                         position: Qt.vector3d(0.14 * root.unit, 0, 0)
-                        scale: Qt.vector3d(radius * 0.8 * root.unit * 0.02, len * 0.94 / 100, radius * 0.8 * root.unit * 0.02)
+                        scale: Qt.vector3d(radius * 0.8 * root.unit * 0.03, len * 0.94 / 100, radius * 0.8 * root.unit * 0.03)
                         materials: PrincipledMaterial {
                             baseColor: "#94A3B8"
                             roughness: 0.35

@@ -73,7 +73,7 @@ Item {
 
             Model {
                 source: "#Cube"
-                scale: Qt.vector3d(3.4, 0.18, 2.2)
+                scale: Qt.vector3d(0.034, 0.0018, 0.022)
                 materials: PrincipledMaterial {
                     baseColor: Theme.dark ? "#1C2A45" : "#C9D4E4"
                     roughness: 0.55
@@ -90,7 +90,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 0.5, 0)
-                scale: Qt.vector3d(1.15, 0.14, 0.8)
+                scale: Qt.vector3d(0.0115, 0.0014, 0.008)
                 materials: PrincipledMaterial {
                     baseColor: "#334155"
                     roughness: 0.4
@@ -100,7 +100,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 22, 0)
-                scale: Qt.vector3d(0.09, 44, 0.09)
+                scale: Qt.vector3d(0.0009, 0.44, 0.0009)
                 materials: PrincipledMaterial {
                     baseColor: "#94A3B8"
                     roughness: 0.3
@@ -110,7 +110,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(4.2, 39, 0)
-                scale: Qt.vector3d(8.4, 0.22, 0.22)
+                scale: Qt.vector3d(0.084, 0.0022, 0.0022)
                 materials: PrincipledMaterial {
                     baseColor: "#94A3B8"
                     roughness: 0.3
@@ -127,7 +127,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 30, 0)
-                scale: Qt.vector3d(0.55, 30, 0.55)
+                scale: Qt.vector3d(0.0055, 0.3, 0.0055)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.22
@@ -140,7 +140,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 30 - (1 - root.buretteLevel) * 13, 0)
-                scale: Qt.vector3d(0.42, 26 * Math.max(root.buretteLevel, 0.001), 0.42)
+                scale: Qt.vector3d(0.0042, 0.26 * Math.max(root.buretteLevel, 0.001), 0.0042)
                 materials: PrincipledMaterial {
                     baseColor: "#7DD3FC"
                     opacity: 0.75
@@ -153,7 +153,7 @@ Item {
                 source: "#Cone"
                 position: Qt.vector3d(0, 12.5, 0)
                 eulerRotation: Qt.vector3d(180, 0, 0)
-                scale: Qt.vector3d(0.32, 5, 0.32)
+                scale: Qt.vector3d(0.0032, 0.05, 0.0032)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.3
@@ -165,7 +165,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 16.5, 0)
-                scale: Qt.vector3d(1.1, 0.32, 0.32)
+                scale: Qt.vector3d(0.011, 0.0032, 0.0032)
                 materials: PrincipledMaterial {
                     baseColor: "#0EA5E9"
                     roughness: 0.35
@@ -179,7 +179,7 @@ Item {
             id: fallingDrop
             source: "#Sphere"
             position: Qt.vector3d(8.5, 10, -6)
-            scale: Qt.vector3d(0.28, 0.42, 0.28)
+            scale: Qt.vector3d(0.0028, 0.0042, 0.0028)
             visible: root.dropsActive
             materials: PrincipledMaterial {
                 baseColor: "#7DD3FC"
@@ -213,7 +213,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 4.6, 0)
-                scale: Qt.vector3d(2.6, 9.2, 2.6)
+                scale: Qt.vector3d(0.026, 0.092, 0.026)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.20
@@ -227,7 +227,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 0.35, 0)
-                scale: Qt.vector3d(2.6, 0.7, 2.6)
+                scale: Qt.vector3d(0.026, 0.007, 0.026)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.35
@@ -240,7 +240,7 @@ Item {
                 id: liquid
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 0.6 + 4.4 * root.liquidLevel, 0)
-                scale: Qt.vector3d(2.35, 8.8 * Math.max(root.liquidLevel, 0.001), 2.35)
+                scale: Qt.vector3d(0.0235, 0.088 * Math.max(root.liquidLevel, 0.001), 0.0235)
                 materials: PrincipledMaterial {
                     id: liquidMaterial
                     baseColor: root.liquidColor
@@ -255,7 +255,7 @@ Item {
             Model {
                 source: "#Sphere"
                 position: Qt.vector3d(0, 0.7 + 8.8 * root.liquidLevel, 0)
-                scale: Qt.vector3d(2.0, 0.10, 2.0)
+                scale: Qt.vector3d(0.02, 0.001, 0.02)
                 visible: root.stirrerOn || root.dropsActive
                 materials: PrincipledMaterial {
                     baseColor: "#FFFFFF"
@@ -276,7 +276,7 @@ Item {
             id: stirBar
             source: "#Cube"
             position: Qt.vector3d(8.5, -6.4, -6)
-            scale: Qt.vector3d(1.7, 0.22, 0.34)
+            scale: Qt.vector3d(0.017, 0.0022, 0.0034)
             materials: PrincipledMaterial {
                 baseColor: "#F8FAFC"
                 roughness: 0.4
@@ -296,7 +296,7 @@ Item {
             Model {
                 source: "#Cone"
                 position: Qt.vector3d(0, 3.4, 0)
-                scale: Qt.vector3d(3.6, 6.8, 3.6)
+                scale: Qt.vector3d(0.036, 0.068, 0.036)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.22
@@ -308,7 +308,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 8.4, 0)
-                scale: Qt.vector3d(0.85, 3.4, 0.85)
+                scale: Qt.vector3d(0.0085, 0.034, 0.0085)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.25
@@ -319,7 +319,7 @@ Item {
             Model {
                 source: "#Cone"
                 position: Qt.vector3d(0, 2.0, 0)
-                scale: Qt.vector3d(2.9, 4.0, 2.9)
+                scale: Qt.vector3d(0.029, 0.04, 0.029)
                 materials: PrincipledMaterial {
                     baseColor: "#A78BFA"
                     opacity: 0.7
@@ -337,7 +337,7 @@ Item {
             Model {
                 source: "#Sphere"
                 position: Qt.vector3d(0, 4.2, 0)
-                scale: Qt.vector3d(4.6, 4.6, 4.6)
+                scale: Qt.vector3d(0.046, 0.046, 0.046)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.22
@@ -348,7 +348,7 @@ Item {
             Model {
                 source: "#Cylinder"
                 position: Qt.vector3d(0, 8.6, 0)
-                scale: Qt.vector3d(0.92, 3.4, 0.92)
+                scale: Qt.vector3d(0.0092, 0.034, 0.0092)
                 materials: PrincipledMaterial {
                     baseColor: "#DCEBFA"
                     opacity: 0.25
@@ -359,7 +359,7 @@ Item {
             Model {
                 source: "#Sphere"
                 position: Qt.vector3d(0, 3.4, 0)
-                scale: Qt.vector3d(3.9, 3.2, 3.9)
+                scale: Qt.vector3d(0.039, 0.032, 0.039)
                 materials: PrincipledMaterial {
                     baseColor: "#34D399"
                     opacity: 0.65
@@ -378,7 +378,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 3.2, 0)
-                scale: Qt.vector3d(6.4, 0.35, 1.7)
+                scale: Qt.vector3d(0.064, 0.0035, 0.017)
                 materials: PrincipledMaterial {
                     baseColor: "#7C5A3A"
                     roughness: 0.7
@@ -387,7 +387,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 0.4, 0)
-                scale: Qt.vector3d(6.4, 0.35, 1.7)
+                scale: Qt.vector3d(0.064, 0.0035, 0.017)
                 materials: PrincipledMaterial {
                     baseColor: "#7C5A3A"
                     roughness: 0.7
@@ -402,7 +402,7 @@ Item {
                     Model {
                         source: "#Cylinder"
                         position: Qt.vector3d(0, 2.6, 0)
-                        scale: Qt.vector3d(0.72, 5.2, 0.72)
+                        scale: Qt.vector3d(0.0072, 0.052, 0.0072)
                         materials: PrincipledMaterial {
                             baseColor: "#DCEBFA"
                             opacity: 0.28
@@ -413,7 +413,7 @@ Item {
                     Model {
                         source: "#Cylinder"
                         position: Qt.vector3d(0, 1.4, 0)
-                        scale: Qt.vector3d(0.58, 2.4, 0.58)
+                        scale: Qt.vector3d(0.0058, 0.024, 0.0058)
                         materials: PrincipledMaterial {
                             baseColor: index === 0 ? "#F87171" : index === 1 ? "#FBBF24" : index === 2 ? "#60A5FA" : "#A78BFA"
                             opacity: 0.75
@@ -433,7 +433,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 0.7, 0)
-                scale: Qt.vector3d(3.2, 1.4, 2.2)
+                scale: Qt.vector3d(0.032, 0.014, 0.022)
                 materials: PrincipledMaterial {
                     baseColor: "#1E293B"
                     roughness: 0.45
@@ -443,7 +443,7 @@ Item {
             Model {
                 source: "#Cube"
                 position: Qt.vector3d(0, 1.55, 0)
-                scale: Qt.vector3d(2.4, 0.5, 1.6)
+                scale: Qt.vector3d(0.024, 0.005, 0.016)
                 materials: PrincipledMaterial {
                     baseColor: "#0F172A"
                     roughness: 0.2
@@ -456,7 +456,7 @@ Item {
         Model {
             source: "#Plane"
             position: Qt.vector3d(0, -9.05, 0)
-            scale: Qt.vector3d(4.2, 1, 3.0)
+            scale: Qt.vector3d(0.042, 0.01, 0.03)
             materials: PrincipledMaterial {
                 baseColor: Theme.dark ? "#0D1626" : "#D6E0EE"
                 roughness: 0.9

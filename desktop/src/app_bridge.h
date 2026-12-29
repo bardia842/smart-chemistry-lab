@@ -42,9 +42,9 @@ class AppBridge : public QObject {
     Q_PROPERTY(int chatSessionId READ chatSessionId NOTIFY chatSessionChanged)
 
     Q_PROPERTY(QJsonObject dashboard READ dashboard NOTIFY dashboardChanged)
-    Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
-    Q_PROPERTY(QString locale READ locale NOTIFY localeChanged)
-    Q_PROPERTY(double fontScale READ fontScale NOTIFY fontScaleChanged)
+    Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY darkChanged)
+    Q_PROPERTY(QString locale READ locale WRITE setLocale NOTIFY localeChanged)
+    Q_PROPERTY(double fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
 
 public:
     explicit AppBridge(QObject *parent = nullptr);
@@ -72,6 +72,8 @@ public:
     QJsonObject dashboard() const { return m_dashboard; }
 
     void setDark(bool dark);
+    void setLocale(const QString &locale);
+    void setFontScale(double fontScale);
     bool dark() const { return m_dark; }
     QString locale() const { return m_locale; }
     void setLocale(const QString &locale);

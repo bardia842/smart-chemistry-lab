@@ -117,6 +117,10 @@ jobs:
             "$APP" --screenshot "$out" --page dashboard --theme dark --locale en \
             --db "$PWD/shots-tmp/shot.db" > shots-tmp/dashboard_en.log 2>&1 || FAILURES=$((FAILURES+1))
           echo "failures=$FAILURES"
+          echo "===== capture diagnostics (diag + QML errors, deduplicated) ====="
+          grep -h -E "\[diag\]|ReferenceError|TypeError|is not a type|Unable to assign|error:|Detected" shots-tmp/*.log 2>/dev/null | sort | uniq -c | sort -rn | head -80 || true
+          echo "----- dashboard dark capture: diag/Loaded lines -----"
+          grep -E "\[diag\]|Loaded" shots-tmp/dashboard_dark.log 2>/dev/null || true
           ls -la docs/screenshots/qml || true
           if [ "$FAILURES" -ne 0 ]; then
             echo "Some captures failed (see logs above) — failing job"

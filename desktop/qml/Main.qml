@@ -18,6 +18,13 @@ ApplicationWindow {
     property bool sidebarCollapsed: false
     property var visitedPages: [true, false, false, false, false, false, false, false, false]
 
+    // Push host-side theme/locale/fontScale into the Theme singleton. The
+    // `bridge` context property resolves here (all pages use it for data),
+    // while reading a C++ singleton from inside Theme.qml did not.
+    Binding { target: Theme; property: "dark"; value: bridge.dark; when: typeof bridge !== "undefined" }
+    Binding { target: Theme; property: "locale"; value: bridge.locale; when: typeof bridge !== "undefined" }
+    Binding { target: Theme; property: "fontScale"; value: bridge.fontScale; when: typeof bridge !== "undefined" }
+
     readonly property var pageDefs: [
         { "key": "dashboard",  "icon": "dashboard", "titleKey": "nav_dashboard" },
         { "key": "lab",        "icon": "flask",     "titleKey": "nav_lab" },
