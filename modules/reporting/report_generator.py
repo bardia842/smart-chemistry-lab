@@ -71,14 +71,9 @@ class ReportGenerator:
         from matplotlib.backends.backend_pdf import PdfPages
 
         try:
-            from app.styles.theme import register_fonts
+            from app.services.export_service import register_plot_fonts
 
-            class _App:
-                def setFont(self, *_a, **_k):
-                    pass
-
-            register_fonts(_App())
-            family = "Vazirmatn"
+            family = register_plot_fonts()
         except Exception:  # noqa: BLE001 - best effort font registration
             family = "DejaVu Sans"
 

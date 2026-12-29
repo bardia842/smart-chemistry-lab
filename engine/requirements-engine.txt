@@ -1,0 +1,6 @@
+# Lean runtime deps for the standalone Python engine executable.
+# (The chemistry core itself is pure Python; Qt/PySide6 are NOT needed here.)
+requests>=2.32
+matplotlib>=3.8
+openpyxl>=3.1.0
+pyinstaller>=6.0

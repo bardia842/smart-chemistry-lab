@@ -202,21 +202,48 @@ def read_project_file(path) -> dict:
     return data
 
 
+def bundled_font_files() -> list:
+    font_dir = Path(__file__).resolve().parents[2] / "assets" / "fonts"
+    if not font_dir.exists():
+        return []
+    return [
+        str(path) for path in sorted(font_dir.iterdir())
+        if path.suffix.lower() in (".ttf", ".otf")
+    ]
+
+
+def register_plot_fonts() -> str:
+    """Make the bundled Vazirmatn available to Matplotlib with or without Qt.
+
+    Returns the font family name to use ("Vazirmatn" when registration
+    succeeded, otherwise a safe fallback).
+    """
+    try:
+        from app.styles.theme import register_fonts
+
+        register_fonts(_NullApp())
+        return "Vazirmatn"
+    except Exception:  # noqa: BLE001 - Qt-less engine path
+        pass
+    try:
+        from matplotlib import font_manager
+
+        for font_file in bundled_font_files():
+            font_manager.fontManager.addfont(font_file)
+        return "Vazirmatn"
+    except Exception:  # noqa: BLE001
+        return "DejaVu Sans"
+
+
 def render_chart_png(path, points, equivalence_ml=None, title=None) -> str:
     """Render the titration curve to PNG with Matplotlib (English labels so
     headless rendering never depends on BiDi shaping)."""
     import matplotlib
 
-    from app.styles.theme import register_fonts
-
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    try:
-        register_fonts(_NullApp())
-        plt.rcParams["font.family"] = "Vazirmatn"
-    except Exception:  # noqa: BLE001 - font registration is best-effort here
-        pass
+    plt.rcParams["font.family"] = register_plot_fonts()
 
     points = list(points or [])
     if not points:

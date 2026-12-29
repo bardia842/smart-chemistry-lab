@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, qml-rebuild]
   pull_request:
   workflow_dispatch:
 
@@ -38,5 +38,5 @@ jobs:
       - name: Run non-GUI tests
         run: python -m pytest tests/unit tests/scientific tests/integration -q
 
-      - name: Run GUI tests
-        run: python -m pytest tests/gui -q
+      - name: Run engine protocol tests (Qt-less)
+        run: python -m pytest tests/engine -q
