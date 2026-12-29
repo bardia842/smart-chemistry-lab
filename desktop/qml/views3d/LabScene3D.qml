@@ -263,7 +263,7 @@ Item {
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.05
                 }
-                RotationAnimation on eulerRotation.y {
+                NumberAnimation on eulerRotation.y {
                     running: root.stirrerOn
                     loops: Animation.Infinite
                     from: 0; to: 360; duration: 1400
@@ -281,7 +281,7 @@ Item {
                 baseColor: "#F8FAFC"
                 roughness: 0.4
             }
-            RotationAnimation on eulerRotation.y {
+            NumberAnimation on eulerRotation.y {
                 running: root.stirrerOn
                 loops: Animation.Infinite
                 from: 0; to: 360; duration: 900

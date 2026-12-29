@@ -139,7 +139,7 @@ Item {
                     position: Qt.vector3d((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, (pa.z + pb.z) / 2)
 
                     // orient cylinder Y axis along the bond direction
-                    quaternion: {
+                    rotation: {
                         var dir = pb.minus(pa)
                         var up = Qt.vector3d(0, 1, 0)
                         var axis = up.crossProduct(dir)
