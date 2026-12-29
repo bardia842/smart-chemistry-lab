@@ -41,7 +41,6 @@ Button {
 
     contentItem: Row {
         spacing: Theme.spSm
-        RowLayoutAnchor: undefined
 
         Text {
             visible: root.isBusy
