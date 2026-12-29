@@ -26,7 +26,7 @@ Button {
             if (root.variant === "danger")
                 return root.down ? Theme.danger : (root.hovered ? Theme.danger : Theme.danger);
             if (root.variant === "primary")
-                return root.down ? Theme.secondary : (root.hovered ? Theme.secondary : Theme.primary);
+                return root.down ? Theme.secondaryColor : (root.hovered ? Theme.secondaryColor : Theme.primary);
             if (root.variant === "ghost")
                 return root.down ? Theme.elevated : (root.hovered ? Theme.elevated : "transparent");
             return root.down ? Theme.elevated : (root.hovered ? Theme.elevated : Theme.surface);

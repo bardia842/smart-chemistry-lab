@@ -79,7 +79,7 @@ Item {
                     value: String(dash.chemicals_count !== undefined ? dash.chemicals_count : "—")
                     subtitle: "PubChem"
                     icon: "book"
-                    accentColor: Theme.secondary
+                    accentColor: Theme.secondaryColor
                 }
                 StatCard {
                     Layout.fillWidth: true

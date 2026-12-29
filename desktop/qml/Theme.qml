@@ -12,7 +12,7 @@ QtObject {
 
     // -- palette (dark / light) ---------------------------------------------------
     readonly property color primary:    dark ? "#38BDF8" : "#0284C7"
-    readonly property color secondary:  dark ? "#A78BFA" : "#7C3AED"
+    readonly property color secondaryColor: dark ? "#A78BFA" : "#7C3AED"
     readonly property color accent:     dark ? "#2DD4BF" : "#0D9488"
     readonly property color background: dark ? "#0B1220" : "#F1F5F9"
     readonly property color surface:    dark ? "#111B2E" : "#FFFFFF"
