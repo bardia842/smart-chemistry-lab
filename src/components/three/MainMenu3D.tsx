@@ -1,6 +1,6 @@
 import { Canvas } from "@react-three/fiber";
 import { Bot, Database, FileText, FlaskConical, History, Orbit } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { useApp } from "../../store/app-store";
 import type { PageKey } from "../../types";
 import { MENU_NODES, MenuScene } from "./MenuScene";
@@ -26,7 +26,7 @@ const ICONS: Record<string, typeof FlaskConical> = {
   reports: FileText,
 };
 
-export function MainMenu3D() {
+export function MainMenu3D({ overlay }: { overlay?: ReactNode }) {
   const { t, setPage } = useApp();
   const [hovered, setHovered] = useState<PageKey | null>(null);
   const hoveredNode = MENU_NODES.find((node) => node.page === hovered);
@@ -61,6 +61,7 @@ export function MainMenu3D() {
             <MenuScene onNavigate={setPage} hovered={hovered} onHover={setHovered} />
           </Suspense>
         </Canvas>
+        {overlay}
       </div>
       <div className="menu3d-actions" role="navigation" aria-label={t("میانبرهای منوی اصلی", "Main menu shortcuts")}>
         {MENU_NODES.map((node) => {

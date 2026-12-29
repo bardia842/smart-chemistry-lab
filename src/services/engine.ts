@@ -13,9 +13,8 @@ import type {
   TitrationCurve,
 } from "../types";
 import { indicatorColor } from "../utils/color";
-import { parseSdf } from "../utils/sdf";
 import { kwAtTemperature, phAt, equivalenceMl, type AcidSpec, type BaseSpec } from "./chemistry";
-import { fetchPubChemSafety, fetchPubChemSdf, searchPubChem } from "./pubchem";
+import { fetchPubChemMoleculeJson, fetchPubChemProperties, fetchPubChemSafety, searchPubChem } from "./pubchem";
 
 export function isTauriRuntime(): boolean {
   return "__TAURI_INTERNALS__" in window;
@@ -286,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.2.0", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.3.0", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -336,8 +335,13 @@ class LocalEngine {
       case "pubchem.safety":
         return { safety: await fetchPubChemSafety(Number(params.cid ?? 0)) };
       case "pubchem.molecule": {
-        const sdf = await fetchPubChemSdf(String(params.identifier ?? ""), String(params.input_type ?? "cid"));
-        return { molecule: parseSdf(sdf, String(params.identifier ?? "")) };
+        const recordType = String(params.record_type ?? "3d") === "2d" ? "2d" : "3d";
+        const molecule = await fetchPubChemMoleculeJson(
+          String(params.identifier ?? ""),
+          String(params.input_type ?? "cid"),
+          recordType,
+        );
+        return { molecule };
       }
       case "pubchem.image2d":
         return { png_base64: null };
@@ -558,10 +562,42 @@ const localEngine = new LocalEngine();
 
 export async function engineCall<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
   if (method === "ai.ask" && !params.active_page) params = { ...params, active_page: "assistant" };
+  if (method === "ai.ask" && !params.active_molecule) {
+    try {
+      const rawMolecule = window.localStorage.getItem("scl-active-molecule");
+      if (rawMolecule) params = { ...params, active_molecule: JSON.parse(rawMolecule) as unknown };
+    } catch {
+      /* localStorage unavailable */
+    }
+  }
   if (isTauriRuntime()) {
     return (await invoke("engine_call", { method, params })) as T;
   }
-  return (await localEngine.call(method, params)) as T;
+  const localResult = (await localEngine.call(method, params)) as T;
+  if (method === "ai.ask") {
+    const activeMolecule = (params as { active_molecule?: { cid?: number | null } }).active_molecule;
+    const questionText = String((params as { question?: unknown }).question ?? "");
+    const cidInQuestion = questionText.match(/CID\s*[-#:]?\s*(\d{1,7})/i)?.[1];
+    const pubchemCid = activeMolecule?.cid ?? (cidInQuestion ? Number(cidInQuestion) : null);
+    const target = localResult as unknown as { markdown?: string };
+    if (pubchemCid && typeof target.markdown === "string" && !target.markdown.includes("داده PubChem")) {
+      try {
+        const props = await fetchPubChemProperties(Number(pubchemCid));
+        if (props) {
+          const lines = [`- CID: **${props.cid}**`];
+          if (props.formula) lines.push(`- فرمول: **${props.formula}**`);
+          if (props.molarMass !== null) lines.push(`- جرم مولی: **${props.molarMass.toFixed(3)} g/mol**`);
+          if (props.tpsa !== null || props.xlogp !== null) lines.push(`- TPSA: **${props.tpsa} Å²** · XLogP: **${props.xlogp}**`);
+          if (props.hbd !== null) lines.push(`- دهنده/گیرنده پیوند H: **${props.hbd} / ${props.hba}**`);
+          if (props.iupac) lines.push(`- نام IUPAC: ${props.iupac}`);
+          target.markdown += `\n\n## داده PubChem (REST JSON)\n\n${lines.join("\n")}`;
+        }
+      } catch {
+        /* PubChem unavailable in browser mode */
+      }
+    }
+  }
+  return localResult;
 }
 
 export async function engineCallToPath<T = unknown>(

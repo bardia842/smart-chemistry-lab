@@ -51,6 +51,16 @@ export interface ChemicalRecord {
   hbond_acceptor_count?: number | null;
   heavy_atoms?: number | null;
   heavy_atom_count?: number | null;
+  xlogp?: number | null;
+  rotatable_bonds?: number | null;
+  covalent_units?: number | null;
+  isotope_atoms?: number | null;
+  atom_stereo_count?: number | null;
+  defined_atom_stereo_count?: number | null;
+  undefined_atom_stereo_count?: number | null;
+  bond_stereo_count?: number | null;
+  defined_bond_stereo_count?: number | null;
+  undefined_bond_stereo_count?: number | null;
   synonyms?: string[];
   source?: string;
   confidence?: string;
@@ -167,6 +177,7 @@ export interface Atom3D {
   x: number;
   y: number;
   z: number;
+  charge?: number;
 }
 
 export interface Bond3D {
@@ -179,6 +190,8 @@ export interface MoleculeData {
   title: string;
   atoms: Atom3D[];
   bonds: Bond3D[];
+  cid?: number | null;
+  formula?: string | null;
 }
 
 export interface DashboardData {

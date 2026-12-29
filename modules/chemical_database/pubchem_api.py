@@ -6,10 +6,13 @@ PUG_REST_BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 PUG_VIEW_BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view"
 
 DEFAULT_PROPERTIES = [
-    "MolecularFormula", "MolecularWeight", "IUPACName", "CanonicalSMILES",
+    "MolecularFormula", "MolecularWeight", "IUPACName", "CanonicalSMILES", "ConnectivitySMILES",
     "IsomericSMILES", "InChI", "InChIKey", "ExactMass", "MonoisotopicMass",
     "TPSA", "Complexity", "Charge", "HBondDonorCount", "HBondAcceptorCount",
-    "HeavyAtomCount",
+    "HeavyAtomCount", "XLogP", "RotatableBondCount",
+    "Title", "CovalentUnitCount", "IsotopeAtomCount",
+    "AtomStereoCount", "DefinedAtomStereoCount", "UndefinedAtomStereoCount",
+    "BondStereoCount", "DefinedBondStereoCount", "UndefinedBondStereoCount",
 ]
 
 
@@ -76,6 +79,10 @@ class PubChemClient:
     def fetch_2d_png(self, value, input_type="name"):
         url = f"{PUG_REST_BASE}/compound/{input_type}/{self._encode_value(value, input_type)}/PNG"
         return self._request(url, params={"imageflags": 1}, binary=True)
+
+    def fetch_compound_json_record(self, value, input_type="name", record_type="2d"):
+        url = f"{PUG_REST_BASE}/compound/{input_type}/{self._encode_value(value, input_type)}/JSON"
+        return self._request(url, params={"record_type": record_type})
 
     def fetch_3d_sdf(self, value, input_type="name"):
         url = f"{PUG_REST_BASE}/compound/{input_type}/{self._encode_value(value, input_type)}/record/SDF"

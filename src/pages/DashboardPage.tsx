@@ -15,6 +15,14 @@ export function DashboardPage() {
   const [engineInfo, setEngineInfo] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activeMol] = useState<{ cid?: number | null; formula?: string | null; title?: string } | null>(() => {
+    try {
+      const raw = window.localStorage.getItem("scl-active-molecule");
+      return raw ? (JSON.parse(raw) as { cid?: number | null; formula?: string | null; title?: string }) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,7 +77,55 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <MainMenu3D />
+      <MainMenu3D
+        overlay={
+          <>
+            <div className="dash-float dash-float-start">
+              <div className="dash-float-label">{t("آزمایش در حال اجرا", "Running experiment")}</div>
+              <div className="dash-float-title">
+                {data.state.acid_name} → {data.state.base_name}
+              </div>
+              <div className="dash-float-row">
+                <span>{t("pH فعلی", "Current pH")}</span>
+                <b className="mono" style={{ color: phZoneColor(data.state.ph) }}>{formatNumber(data.state.ph, 3)}</b>
+              </div>
+              <div className="dash-float-row">
+                <span>{t("باز افزوده‌شده", "Base added")}</span>
+                <span className="mono">{formatNumber(data.state.added_ml, 2)} mL</span>
+              </div>
+              <div className="dash-float-row">
+                <span>{t("نقطه هم‌ارزی", "Equivalence point")}</span>
+                <span className="mono">{formatNumber(data.state.equivalence_ml, 2)} mL</span>
+              </div>
+              <Button variant="primary" size="sm" style={{ marginTop: 8 }} onClick={() => setPage("lab")}>
+                {t("باز کردن آزمایشگاه", "Open lab")}
+                <ArrowLeft size={14} />
+              </Button>
+            </div>
+            <div className="dash-float dash-float-end">
+              <div className="dash-float-label">{t("نمای تحلیلی", "Analytics")}</div>
+              <div className="dash-float-row">
+                <span>{t("مواد ذخیره‌شده", "Saved materials")}</span>
+                <b className="mono">{data.materials_count}</b>
+              </div>
+              <div className="dash-float-row">
+                <span>{t("آزمایش‌های ذخیره‌شده", "Saved experiments")}</span>
+                <b className="mono">{data.experiments_count}</b>
+              </div>
+              <div className="dash-float-row">
+                <span>{t("کش مواد PubChem", "PubChem cache")}</span>
+                <b className="mono">{data.chemicals_count}</b>
+              </div>
+              {activeMol?.formula ? (
+                <div className="dash-float-row">
+                  <span>{t("مولکول فعال نمایشگر", "Viewer molecule")}</span>
+                  <b className="mono" dir="ltr">{activeMol.formula}</b>
+                </div>
+              ) : null}
+            </div>
+          </>
+        }
+      />
 
       <div className="grid grid-4">
         <div className="card stat-card">

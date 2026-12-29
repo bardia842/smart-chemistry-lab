@@ -8,7 +8,7 @@ from modules.chemical_database.models import Material
 from modules.reporting.report_generator import ReportGenerator
 from modules.safety.safety_manager import SafetyManager
 from modules.virtual_lab.simulation import LabSimulation
-from modules.visualization.molecular_view import parse_sdf
+from modules.visualization.molecular_view import parse_pubchem_json, parse_sdf
 
 
 class AppController:
@@ -42,13 +42,21 @@ class AppController:
     def fetch_safety(self, cid: int):
         return self.safety.fetch_for_cid(cid)
 
-    def fetch_molecule(self, identifier, input_type: str = "auto"):
-        raw = self.chemicals.fetch_3d_sdf(identifier, input_type)
-        if raw is None:
-            return None
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", errors="ignore")
-        molecule = parse_sdf(raw)
+    def fetch_molecule(self, identifier, input_type: str = "auto", record_type: str = "3d"):
+        molecule = None
+        try:
+            payload = self.chemicals.fetch_compound_json_record(identifier, input_type, record_type)
+            if payload is not None:
+                molecule = parse_pubchem_json(payload)
+        except Exception:
+            molecule = None
+        if molecule is None:
+            raw = self.chemicals.fetch_3d_sdf(identifier, input_type)
+            if raw is None:
+                return None
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", errors="ignore")
+            molecule = parse_sdf(raw)
         self.current_molecule = molecule
         return molecule
 

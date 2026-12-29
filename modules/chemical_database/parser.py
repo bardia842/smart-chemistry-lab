@@ -11,6 +11,8 @@ PROPERTY_MAP = {
     "MolecularWeight": ("molecular_weight", float),
     "IUPACName": ("iupac_name", str),
     "CanonicalSMILES": ("canonical_smiles", str),
+    "ConnectivitySMILES": ("canonical_smiles", str),
+    "SMILES": ("canonical_smiles", str),
     "IsomericSMILES": ("isomeric_smiles", str),
     "InChI": ("inchi", str),
     "InChIKey": ("inchi_key", str),

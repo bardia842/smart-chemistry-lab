@@ -1843,3 +1843,739 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ===================== v2.3.0 — QGen molecule viewer + Claude Code chat ===================== */
+
+/* ----- Dashboard: floating analytic cards over the 3D planet menu (CretaX/QGen style) ----- */
+.menu3d-canvas {
+  position: relative;
+}
+.dash-float {
+  position: absolute;
+  z-index: 5;
+  min-width: 214px;
+  max-width: 264px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(6, 26, 20, 0.72);
+  border: 1px solid rgba(110, 231, 183, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  color: #e7f5ef;
+}
+.dash-float button {
+  pointer-events: auto;
+}
+.dash-float-start {
+  inset-inline-start: 14px;
+  top: 14px;
+}
+.dash-float-end {
+  inset-inline-end: 14px;
+  bottom: 14px;
+}
+.dash-float-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #8fd8bd;
+  font-weight: 700;
+}
+.dash-float-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 3px 0 8px;
+}
+.dash-float-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 12.5px;
+  color: #b9d8cc;
+  padding: 3px 0;
+}
+.dash-float-row b {
+  font-size: 16px;
+  color: #eafff6;
+}
+@media (max-width: 1000px) {
+  .dash-float-end {
+    display: none;
+  }
+  .dash-float {
+    min-width: 182px;
+  }
+}
+
+/* ----- Molecule viewer: emerald planet stage (QGen) ----- */
+.mol-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 62% at 50% 68%, rgba(16, 185, 129, 0.38) 0%, rgba(6, 45, 33, 0.55) 34%, rgba(4, 18, 14, 0.92) 62%, #030b08 100%),
+    #030b08;
+}
+.mol-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(110, 231, 183, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(110, 231, 183, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, black 30%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 45%, black 30%, transparent 78%);
+  pointer-events: none;
+}
+.mol-stage::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -42px;
+  height: 112px;
+  z-index: 0;
+  background: radial-gradient(ellipse at center, rgba(52, 211, 153, 0.5), transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.mol-stage canvas {
+  position: relative;
+  z-index: 1;
+}
+.mol-2d-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 54px 58px 66px;
+}
+.mol-2d-zoom {
+  height: 100%;
+  max-width: 660px;
+  transition: width 0.25s ease;
+}
+.mol-view-toggle {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  z-index: 6;
+  display: flex;
+  background: rgba(3, 12, 9, 0.68);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  border-radius: 999px;
+  padding: 3px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.mol-view-toggle button {
+  border: 0;
+  background: transparent;
+  color: #b9d8cc;
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.mol-view-toggle button.active {
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #032117;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);
+}
+.mol-stage-caption {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #d8f3e7;
+  font-size: 13px;
+}
+.mol-2d-controls {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-end: 12px;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+}
+.mol-2d-controls button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 22, 16, 0.8);
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  color: #d8f3e7;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.mol-2d-controls button:hover {
+  background: rgba(16, 185, 129, 0.35);
+}
+
+/* ----- Molecule property strip (QGen screening strip) ----- */
+.mol-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 1px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(110, 231, 183, 0.22);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+.mol-strip-cell {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.55), rgba(4, 47, 46, 0.78));
+  color: #eafff6;
+  min-width: 0;
+}
+.mol-strip-cell.cell-0 { background: linear-gradient(135deg, #046c4e, #059669); }
+.mol-strip-cell.cell-1 { background: linear-gradient(135deg, #0b6e5d, #0d9488); }
+.mol-strip-cell.cell-2 { background: linear-gradient(135deg, #0f766e, #115e59); }
+.mol-strip-cell.cell-3 { background: linear-gradient(135deg, #155e75, #0e7490); }
+.mol-strip-cell.cell-4 { background: linear-gradient(135deg, #5b21b6, #6d28d9); }
+.mol-strip-cell.cell-5 { background: linear-gradient(135deg, #6d28d9, #7c3aed); }
+.mol-strip-cell.cell-6 { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.mol-strip-cell.cell-7 { background: linear-gradient(135deg, #065f46, #047857); }
+.mol-strip-label {
+  font-size: 10.5px;
+  color: rgba(234, 255, 246, 0.75);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mol-strip-value {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mol-strip-value sub {
+  font-size: 10px;
+}
+@media (max-width: 1100px) {
+  .mol-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .mol-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ----- Molecule card row (QGen generated-results row) ----- */
+.mol-count-big {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+  color: #34d399;
+  text-shadow: 0 0 22px rgba(52, 211, 153, 0.45);
+}
+.mol-card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.mol-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  text-align: start;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.mol-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(110, 231, 183, 0.5);
+}
+.mol-card.selected {
+  border-color: #34d399;
+  box-shadow: 0 0 0 1px #34d399, 0 14px 30px rgba(16, 185, 129, 0.18);
+}
+.mol-card-thumb {
+  display: block;
+  height: 104px;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 62%, rgba(16, 185, 129, 0.3), rgba(4, 18, 14, 0.85) 75%);
+  border: 1px solid rgba(110, 231, 183, 0.16);
+  padding: 10px;
+}
+.mol-card-name {
+  font-weight: 800;
+  font-size: 13.5px;
+}
+.mol-card-formula {
+  color: #34d399;
+  font-weight: 700;
+  font-size: 13px;
+}
+.mol-card-meta {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.skeletal-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+}
+
+/* ----- Assistant: Claude Code / Claude desktop dark palette -----
+   Warm charcoal canvas #262624, darker sidebar #1F1E1D, composer #30302E,
+   warm off-white text #F5F4ED, clay/terracotta accent #D97757 (send button),
+   12px secondary labels, 8px sidebar rows, 14px composer radius. */
+.chat-claude {
+  --claude-canvas: #262624;
+  --claude-sidebar: #1f1e1d;
+  --claude-composer: #30302e;
+  --claude-text: #f5f4ed;
+  --claude-sub: #c3c2b7;
+  --claude-muted: #98958b;
+  --claude-clay: #d97757;
+  --claude-border: rgba(255, 255, 255, 0.12);
+}
+.chat-claude .chat-claude-sidebar {
+  background-color: var(--claude-sidebar);
+  border-color: var(--claude-border);
+  border-radius: 12px;
+  color: var(--claude-text);
+}
+.chat-claude .chat-claude-panel {
+  background-color: var(--claude-canvas);
+  border-color: var(--claude-border);
+  border-radius: 12px;
+  color: var(--claude-text);
+}
+.chat-claude-panel > .row-between {
+  border-bottom-color: var(--claude-border) !important;
+}
+.chat-claude .chat-active-title,
+.chat-claude .chat-claude-sidebar .card-title {
+  color: var(--claude-text);
+}
+.chat-claude .muted {
+  color: var(--claude-muted);
+}
+.chat-claude .chat-session-title {
+  color: inherit;
+}
+.chat-claude .chat-search {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--claude-border);
+  border-radius: 8px;
+  color: var(--claude-text);
+}
+.chat-claude .chat-search::placeholder {
+  color: var(--claude-muted);
+}
+.chat-claude-sidebar .btn-primary {
+  background: var(--claude-composer);
+  color: var(--claude-text);
+  border: 1px solid var(--claude-border);
+  box-shadow: none;
+}
+.chat-claude-sidebar .btn-primary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  filter: none;
+}
+.chat-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--claude-muted);
+  padding: 8px 8px 4px;
+}
+.chat-claude .session-item {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--claude-sub);
+}
+.chat-claude .session-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.chat-claude .session-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: transparent;
+  color: var(--claude-text);
+}
+.chat-claude .chat-messages {
+  background: transparent;
+}
+.chat-claude .chat-row.user .chat-bubble {
+  background: var(--claude-composer);
+  border: 1px solid var(--claude-border);
+  border-radius: 14px;
+  color: var(--claude-text);
+}
+.chat-claude .chat-row.assistant .chat-bubble {
+  background: transparent;
+  border: none;
+  color: var(--claude-text);
+  font-size: 14.5px;
+}
+.chat-claude .chat-row.assistant .chat-bubble p {
+  line-height: 1.8;
+}
+.chat-claude .chat-row.assistant .chat-bubble h1,
+.chat-claude .chat-row.assistant .chat-bubble h2,
+.chat-claude .chat-row.assistant .chat-bubble h3,
+.chat-claude .chat-row.assistant .chat-bubble h4,
+.chat-claude .chat-row.assistant .chat-bubble strong {
+  color: var(--claude-text);
+}
+.chat-claude .chat-row.assistant .chat-bubble a {
+  color: #f0ab8c;
+}
+.chat-claude .chat-row.assistant .chat-bubble table {
+  border-collapse: collapse;
+  border: 1px solid var(--claude-border);
+  overflow: hidden;
+}
+.chat-claude .chat-row.assistant .chat-bubble th,
+.chat-claude .chat-row.assistant .chat-bubble td {
+  border: 1px solid var(--claude-border);
+  padding: 6px 10px;
+}
+.chat-claude .chat-row.assistant .chat-bubble th {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--claude-text);
+}
+.chat-claude .chat-row.assistant .chat-bubble code {
+  background: rgba(217, 119, 87, 0.16);
+  border: 1px solid rgba(217, 119, 87, 0.35);
+  color: #f2b79d;
+}
+.chat-claude .chat-row.assistant .chat-bubble pre {
+  background: #1f1e1d;
+  border: 1px solid var(--claude-border);
+  border-radius: 12px;
+}
+.chat-claude .chat-time {
+  color: var(--claude-muted);
+  opacity: 1;
+}
+.chat-claude .typing-dot {
+  background: var(--claude-clay) !important;
+}
+.chat-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+.chat-greeting {
+  font-family: Georgia, "Vazirmatn", serif;
+  font-size: clamp(24px, 3.4vw, 34px);
+  font-weight: 500;
+  color: var(--claude-text);
+  line-height: 1.4;
+}
+.chat-empty-hint {
+  color: var(--claude-sub);
+  max-width: 540px;
+  margin: 0;
+  line-height: 1.85;
+  font-size: 14px;
+}
+.chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(560px, 100%);
+  margin-top: 8px;
+}
+.chat-suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--claude-sub);
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.chat-suggestion-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--claude-text);
+  border-color: var(--claude-border);
+}
+.chat-suggestion-row svg {
+  color: var(--claude-clay);
+  flex: none;
+}
+.chat-claude .chat-claude-composer {
+  background: var(--claude-composer);
+  border: 1px solid var(--claude-border);
+  border-radius: 14px;
+  margin: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.chat-claude-composer textarea {
+  background: transparent !important;
+  border: none !important;
+  color: var(--claude-text);
+  box-shadow: none !important;
+}
+.chat-claude-composer textarea::placeholder {
+  color: var(--claude-muted);
+}
+.chat-send-claude {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  border: none;
+  background: var(--claude-clay);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+.chat-send-claude:hover:not(:disabled) {
+  transform: scale(1.07);
+}
+.chat-send-claude:disabled {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--claude-muted);
+  cursor: default;
+}
+.chat-plus-wrap {
+  position: relative;
+  flex: none;
+}
+.chat-plus-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--claude-border);
+  background: transparent;
+  color: var(--claude-sub);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.chat-plus-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--claude-text);
+}
+.chat-plus-menu {
+  position: absolute;
+  bottom: 44px;
+  inset-inline-start: 0;
+  z-index: 20;
+  min-width: 258px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #2f2e2c;
+  border: 1px solid var(--claude-border);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chat-plus-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: start;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--claude-text);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chat-plus-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.chat-plus-menu svg {
+  color: var(--claude-clay);
+  flex: none;
+}
+
+/* ===================== v2.3.1 — session three-dot menu + 2D official link ===================== */
+.chat-session-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-session-row .session-item {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+.chat-session-menu-wrap {
+  position: relative;
+  flex: none;
+}
+.chat-session-menu-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--claude-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-family: inherit;
+}
+.chat-session-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--claude-text);
+}
+.chat-session-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: default;
+}
+.chat-session-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 178px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #2f2e2c;
+  border: 1px solid var(--claude-border);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chat-session-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--claude-text);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: start;
+}
+.chat-session-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.chat-session-menu button svg {
+  color: var(--claude-clay);
+  flex: none;
+}
+.chat-session-menu button.danger {
+  color: #f2978a;
+}
+.chat-session-menu button.danger svg {
+  color: #f2978a;
+}
+.chat-rename-form {
+  flex: 1;
+  min-width: 0;
+}
+.chat-rename-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  color: var(--claude-text);
+  padding: 7px 9px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.mol-2d-controls a {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 22, 16, 0.8);
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  color: #d8f3e7;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.mol-2d-controls a:hover {
+  background: rgba(16, 185, 129, 0.35);
+}
+
+.chat-claude .chat-session-list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mol-params {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 248px;
+  overflow-y: auto;
+}
+.mol-params-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #34d399;
+  margin-bottom: 2px;
+}
+.mol-param-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 12px;
+}
+.mol-param-row .k {
+  color: var(--muted);
+  flex: none;
+}
+.mol-param-row .v {
+  text-align: end;
+  word-break: break-all;
+}

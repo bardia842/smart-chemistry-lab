@@ -1,10 +1,11 @@
-import { Bot, Copy, Plus, RefreshCw, RotateCcw, Send, Trash2, User } from "lucide-react";
+import { ArrowUp, Bot, Copy, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Trash2, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { Badge, Button, EmptyState, IconButton, Textarea } from "../components/ui";
+import { Badge, Button, Textarea } from "../components/ui";
 import { engineCall } from "../services/engine";
 import { useApp } from "../store/app-store";
 import type { ChatMessage, LabState } from "../types";
@@ -115,6 +116,11 @@ export function AssistantPage() {
   );
   const [input, setInput] = useState("");
   const [sessionQuery, setSessionQuery] = useState("");
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [menuSessionId, setMenuSessionId] = useState("");
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [renamingId, setRenamingId] = useState("");
+  const [renameText, setRenameText] = useState("");
   const [thinking, setThinking] = useState(false);
   const [labState, setLabState] = useState<LabState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -257,6 +263,14 @@ export function AssistantPage() {
     }
   };
 
+  const saveSessionTitle = (sessionId: string): void => {
+    const title = renameText.trim();
+    if (title) {
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? { ...s, title } : s)));
+    }
+    setRenamingId("");
+  };
+
   const deleteSession = async (session: ChatSession): Promise<void> => {
     setMessagesBySession((prev) => {
       const next = { ...prev };
@@ -293,6 +307,19 @@ export function AssistantPage() {
     }
   };
 
+  const visibleSessions = sessions.filter(
+    (session) => !sessionQuery.trim() || session.title.toLowerCase().includes(sessionQuery.trim().toLowerCase()),
+  );
+  const sessionGroup = (session: ChatSession): "today" | "prev" => {
+    try {
+      return new Date(session.createdAt).toDateString() === new Date().toDateString() ? "today" : "prev";
+    } catch {
+      return "prev";
+    }
+  };
+
+  const menuSession = sessions.find((s) => s.id === menuSessionId);
+
   const suggestions = [
     t("واکنش HCl و NaOH را با معادله موازنه‌شده توضیح بده", "Explain the HCl + NaOH reaction with a balanced equation"),
     t("نقطه هم‌ارزی در تیتراسیون یعنی چه و چطور از نمودار خوانده می‌شود؟", "What is the equivalence point and how do I read it from the curve?"),
@@ -314,8 +341,8 @@ export function AssistantPage() {
         ) : null}
       </div>
 
-      <div className="chat-layout">
-        <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="chat-layout chat-claude">
+        <div className="card card-pad chat-claude-sidebar" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="row-between">
             <h3 className="card-title" style={{ margin: 0 }}>
               {t("گفت‌وگوها", "Conversations")}
@@ -333,29 +360,127 @@ export function AssistantPage() {
             aria-label={t("جست‌وجوی گفت‌وگوها", "Search conversations")}
           />
           <div className="chat-session-list">
-            {sessions.filter((session) => !sessionQuery.trim() || session.title.toLowerCase().includes(sessionQuery.trim().toLowerCase())).map((session) => (
-              <div key={session.id} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                <button
-                  type="button"
-                  className={`session-item ${activeSession?.id === session.id ? "active" : ""}`}
-                  onClick={() => setActiveSessionId(session.id)}
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <div className="chat-session-title" title={session.title}>{session.title}</div>
-                  <div className="muted small">{(messagesBySession[session.id] ?? []).length} {t("پیام", "messages")}</div>
-                </button>
-                <IconButton title={t("حذف گفت‌وگو", "Delete conversation")} onClick={() => void deleteSession(session)}>
-                  <Trash2 size={16} />
-                </IconButton>
+            {visibleSessions.map((session, sessionIndex) => {
+              const group = sessionGroup(session);
+              const showGroup = sessionIndex === 0 || sessionGroup(visibleSessions[sessionIndex - 1]) !== group;
+              return (
+              <div key={session.id}>
+                {showGroup ? (
+                  <div className="chat-group-label">{group === "today" ? t("امروز", "Today") : t("قبلی‌ها", "Earlier")}</div>
+                ) : null}
+              <div className="chat-session-row">
+                {renamingId === session.id ? (
+                  <form
+                    className="chat-rename-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      saveSessionTitle(session.id);
+                    }}
+                  >
+                    <input
+                      className="chat-rename-input"
+                      autoFocus
+                      value={renameText}
+                      onChange={(event) => setRenameText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setRenamingId("");
+                      }}
+                      aria-label={t("نام جدید گفت‌وگو", "New conversation title")}
+                    />
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className={`session-item ${activeSession?.id === session.id ? "active" : ""}`}
+                    onClick={() => {
+                      setActiveSessionId(session.id);
+                      setMenuSessionId("");
+                      setMenuPos(null);
+                    }}
+                  >
+                    <div className="chat-session-title" title={session.title}>{session.title}</div>
+                    <div className="muted small">{(messagesBySession[session.id] ?? []).length} {t("پیام", "messages")}</div>
+                  </button>
+                )}
+                <div className="chat-session-menu-wrap">
+                  <button
+                    type="button"
+                    className="chat-session-menu-btn"
+                    aria-label={t("گزینه‌های گفت‌وگو", "Conversation options")}
+                    aria-haspopup="menu"
+                    aria-expanded={menuSessionId === session.id}
+                    onClick={(event) => {
+                      if (menuSessionId === session.id) {
+                        setMenuSessionId("");
+                        setMenuPos(null);
+                        return;
+                      }
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setMenuPos({
+                        top: rect.bottom + 6,
+                        left: Math.max(8, Math.min(rect.right - 178, window.innerWidth - 190)),
+                      });
+                      setMenuSessionId(session.id);
+                    }}
+                  >
+                    <MoreHorizontal size={17} />
+                  </button>
+                </div>
               </div>
-            ))}
+              </div>
+              );
+            })}
           </div>
           <div className="muted small" style={{ marginTop: "auto" }}>
             {t("کانتکست آزمایش فعلی به‌صورت خودکار برای دستیار ارسال می‌شود.", "The current experiment context is sent to the assistant automatically.")}
           </div>
         </div>
 
-        <div className="card chat-panel">
+        {menuSession && menuPos
+          ? createPortal(
+              <>
+                <button
+                  type="button"
+                  className="chat-session-menu-backdrop"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  onClick={() => {
+                    setMenuSessionId("");
+                    setMenuPos(null);
+                  }}
+                />
+                <div className="chat-session-menu" role="menu" style={{ top: menuPos.top, left: menuPos.left }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenamingId(menuSession.id);
+                      setRenameText(menuSession.title);
+                      setMenuSessionId("");
+                      setMenuPos(null);
+                    }}
+                  >
+                    <Pencil size={14} />
+                    {t("تغییر نام", "Rename")}
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => {
+                      setMenuSessionId("");
+                      setMenuPos(null);
+                      void deleteSession(menuSession);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    {t("حذف گفت‌وگو", "Delete conversation")}
+                  </button>
+                </div>
+              </>,
+              document.body,
+            )
+          : null}
+
+        <div className="card chat-panel chat-claude-panel">
           <div className="row-between" style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>
             <div className="row chat-head-text" style={{ gap: 10 }}>
               <Bot size={20} style={{ flex: "none" }} />
@@ -376,16 +501,17 @@ export function AssistantPage() {
 
           <div className="chat-messages" ref={scrollRef}>
             {messages.length === 0 ? (
-              <div className="grid" style={{ alignContent: "center", height: "100%" }}>
-                <EmptyState
-                  title={t("سؤال خود را بپرسید", "Ask your question")}
-                  hint={t("دستیار با توجه به اسید، باز، حجم و pH فعلی آزمایش پاسخ می‌دهد.", "The assistant answers using the current acid, base, volume and pH.")}
-                />
-                <div className="row" style={{ justifyContent: "center" }}>
+              <div className="chat-empty">
+                <div className="chat-greeting">{t("امروز چه آزمایشی انجام می‌دهیم؟", "What experiment are we running today?")}</div>
+                <p className="chat-empty-hint">
+                  {t("دستیار با توجه به اسید، باز، حجم و pH فعلی آزمایش پاسخ می‌دهد؛ اعداد دقیق همیشه از موتور شیمی داخلی می‌آیند.", "The assistant answers using the current acid, base, volume and pH; exact numbers always come from the internal chemistry engine.")}
+                </p>
+                <div className="chat-suggestions">
                   {suggestions.map((text) => (
-                    <Button key={text} variant="secondary" size="sm" onClick={() => void sendQuestion(text)}>
-                      {text}
-                    </Button>
+                    <button key={text} type="button" className="chat-suggestion-row" onClick={() => void sendQuestion(text)}>
+                      <FlaskConical size={15} />
+                      <span>{text}</span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -439,13 +565,41 @@ export function AssistantPage() {
           </div>
 
           <form
-            className="chat-input-bar"
+            className="chat-input-bar chat-claude-composer"
             onSubmit={(event) => {
               event.preventDefault();
               void sendQuestion(input);
               setInput("");
             }}
           >
+            <div className="chat-plus-wrap">
+              <button
+                type="button"
+                className="chat-plus-btn"
+                aria-label={t("پرسش‌های آماده", "Quick prompts")}
+                aria-haspopup="menu"
+                aria-expanded={plusOpen}
+                onClick={() => setPlusOpen((open) => !open)}
+              >
+                <Plus size={17} />
+              </button>
+              {plusOpen ? (
+                <div className="chat-plus-menu" role="menu">
+                  <button type="button" onClick={() => { setPlusOpen(false); void sendQuestion(t("منحنی تیتراسیون فعلی، نقطه هم‌ارزی و pH تازه را توضیح بده", "Explain the current titration curve, the equivalence point and the latest pH")); }}>
+                    <FlaskConical size={15} />
+                    {t("تحلیل منحنی فعلی آزمایش", "Analyze current experiment curve")}
+                  </button>
+                  <button type="button" onClick={() => { setPlusOpen(false); void sendQuestion(t("چرا pH فعلی آزمایش این مقدار است؟", "Why is the current pH this value?")); }}>
+                    <FlaskConical size={15} />
+                    {t("چرا pH این مقدار است؟", "Why is the pH this value?")}
+                  </button>
+                  <button type="button" onClick={() => { setPlusOpen(false); void sendQuestion(t("اگر ۲ میلی‌لیتر باز بیشتر اضافه کنم pH چقدر می‌شود؟", "If I add 2 mL more base, what will the pH be?")); }}>
+                    <FlaskConical size={15} />
+                    {t("اگر ۲ میلی‌لیتر باز بیشتر اضافه کنم؟", "If I add 2 mL more base?")}
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <Textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
@@ -462,10 +616,15 @@ export function AssistantPage() {
               rows={2}
               aria-label={t("متن پیام", "Message text")}
             />
-            <Button variant="primary" type="submit" disabled={thinking || !input.trim()}>
-              <Send size={17} />
-              {t("ارسال", "Send")}
-            </Button>
+            <button
+              type="submit"
+              className="chat-send-claude"
+              disabled={thinking || !input.trim()}
+              aria-label={t("ارسال پیام", "Send message")}
+              title={t("ارسال", "Send")}
+            >
+              <ArrowUp size={17} />
+            </button>
           </form>
         </div>
       </div>

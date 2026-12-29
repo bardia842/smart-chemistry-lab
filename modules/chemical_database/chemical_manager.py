@@ -93,6 +93,18 @@ class ChemicalManager:
             self.db.upsert_chemical(chem)
         return chem
 
+    def fetch_compound_json_record(self, identifier, input_type="name", record_type="2d"):
+        if input_type and input_type != "auto":
+            return self.client.fetch_compound_json_record(identifier, input_type, record_type)
+        value, resolved = self._input_spec(identifier)
+        return self.client.fetch_compound_json_record(value, resolved, record_type)
+
+    def fetch_properties(self, identifier, input_type="name"):
+        if input_type and input_type != "auto":
+            return self.client.fetch_properties(identifier, input_type)
+        value, resolved = self._input_spec(identifier)
+        return self.client.fetch_properties(value, resolved)
+
     def fetch_3d_sdf(self, identifier, input_type="name"):
         if input_type and input_type != "auto":
             return self.client.fetch_3d_sdf(identifier, input_type)

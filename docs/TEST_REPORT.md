@@ -105,3 +105,58 @@ Artifact خروجی ویندوز `SmartChemistryLab-Tauri-Windows` با حجم �
 - تایتل‌بار سفارشی با دکمه‌های واقعی پنجره (decorations:false +drag region + capabilities).
 - منوهای macOS-style (برنامه/نمایش/بخش‌ها)، دراپ‌داون شناور آزمایشگاه و پالت فرمان Ctrl+K.
 - بیلد ویندوز و ریلیز روی GitHub Actions؛ لینک در پیام انتشار ثبت می‌شود.
+
+## 5. v2.3.0 pass — QGen molecule viewer + Claude Code chat palette
+
+Requested after a direct comparison against fresh reference screenshots
+(QGen Health Lab molecule views, CretaX analytics dashboard, macOS floating
+menus) and a web check of the Claude desktop / Claude Code dark palette.
+
+| Check | Result |
+| --- | --- |
+| Molecule viewer 2D skeletal formula from real PubChem 2D SDF (`record_type=2d`), SVG-rendered, zoom + SVG download | Implemented |
+| Physicochemical radar from real graph indices (heavy/hetero/HBD/HBA/rings/branches) + PubChem TPSA/XLogP/rotatable bonds | Implemented |
+| Property strip (formula subscripts, molar mass, CID, TPSA, XLogP, HBD/HBA, atoms/bonds) | Implemented |
+| Preset molecule card row with mini 2D formulas + molar masses | Implemented |
+| Dashboard 3D menu over emerald planet backdrop + floating live-data cards | Implemented |
+| Assistant Claude Code dark tokens: canvas #262624, sidebar #1F1E1D, composer #30302E, text #F5F4ED, clay #D97757 circular send, 12px group labels, 8px session rows, 14px composer | Implemented |
+| `npm run typecheck` / `npm run build` | Passed (typecheck clean; build OK, chunk-size warning only) |
+| Fresh Playwright screenshots v230_* from the running dev app | Passed (7 shots, zero page errors) |
+| Windows CI build for v2.3.0 | Pending push |
+
+Reference image downloaded for study only: `docs/references/qgen-25028384-reference.jpg`
+(see `docs/references/README.md`); no reference artwork ships in the app.
+
+## 6. v2.3.1 pass — official PubChem REST JSON structures + chat session menu
+
+User review findings addressed: (1) the first skeletal renderer drew every
+explicit C–H bond, producing X-shaped clutter — not a standard skeletal
+formula; (2) formulas/structure must be driven by PubChem's JSON REST output
+for both the app and the AI assistant; (3) conversation delete should live in
+a clean three-dot menu, not a loose trash icon.
+
+| Check | Result |
+| --- | --- |
+| RDKit.js (official WASM) evaluated | Rejected for v2.3.1: large WASM payload + bundler/asset friction inside Tauri; the official 2D coordinate layout from PubChem JSON is used instead |
+| `parse_pubchem_json` (PC_Compound: atoms/bonds/coords columnar arrays) — caffeine CID 2519, 2D and 3D live fetch | Passed (24 atoms, 25 bonds, CID 2519 both record types) |
+| TS `fetchPubChemMoleculeJson` + `parsePubChemJson` via PUG REST `record_type=2d/3d` | Implemented; LocalEngine `pubchem.molecule` uses it |
+| Engine `pubchem.molecule` via REST JSON (SDF only as fallback) | Implemented (`fetch_compound_json_record` client + manager + controller) |
+| AI grounded in PubChem JSON: `_pubchem_context` (active molecule from viewer or CID in question) → `tools["pubchem_json"]` + Markdown section; browser LocalEngine appends the same section | Implemented |
+| Skeletal renderer standard conventions: C–H hydrogens implicit/hidden, heteroatom + polar-H labels, double/triple bond offsets | Implemented (ethanol and caffeine verified visually) |
+| Official PubChem 2D PNG quick-view button in the 2D stage controls | Implemented |
+| Chat session three-dot menu (Rename inline + Delete), portal-rendered so the scrollable session list cannot clip it (overflow bug found by rect measurement and fixed) | Implemented |
+| `npm run typecheck` / `npm run build` / `pytest` | Passed (37 tests) |
+| Fresh Playwright screenshots `v231_*.png` (ethanol 2D, caffeine 2D/3D, 3-dot menu, rename) | Passed, zero page errors |
+| Windows CI for v2.3.0 | Triggered by push; GitHub Release only after a green run |
+
+## 7. Final E2E pass — all PubChem parameters, real-compound test (caffeine CID 2519)
+
+| Check | Result |
+| --- | --- |
+| Full PUG REST property set (Title, ConnectivitySMILES, InChI/InChIKey, exact/monoisotopic mass, complexity, charge, covalent units, isotope atoms, atom/bond stereo counts) mapped in TS + Python AI context | Implemented |
+| Bug found: PubChem now returns `ConnectivitySMILES`/`SMILES`, not `CanonicalSMILES` — fixed in TS search/props and Python parser/context | Fixed, verified live |
+| Per-atom formal charges from PC_Compound `charge[]` → engine atoms + skeletal charge superscripts | Implemented + unit tests |
+| Python engine subprocess smoke (laptop-install simulation, JSON-lines): ping, `pubchem.molecule` 2D+3D caffeine, `dashboard`, `ai.ask` with active molecule | Passed (24 atoms/25 bonds both record types; AI markdown contains C8H10N4O2, TPSA 58.4, XLogP -0.1, exact mass 194.0804 Da, SMILES, IUPAC) |
+| `pytest` (incl. new `tests/test_pubchem_json.py`) | 39 passed |
+| Browser E2E with one real compound (caffeine CID 2519) across sections: Molecule viewer (all-params list), PubChem search + add to saved materials, Saved Materials, AI chat (PubChem JSON section), Dashboard active-molecule card | Passed, zero page errors; screenshots `v232_*.png` |
+| Windows CI build + GitHub Release v2.3.0 | Triggered by push; release published only after a green Windows run |

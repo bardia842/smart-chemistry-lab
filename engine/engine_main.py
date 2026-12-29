@@ -21,6 +21,7 @@ import base64
 import csv
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -43,7 +44,7 @@ from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 
 # ---------------------------------------------------------------------------
@@ -330,19 +331,24 @@ class Engine:
     def _pubchem_molecule(self, params):
         params = params or {}
         molecule = self.controller.fetch_molecule(
-            params.get("identifier"), str(params.get("input_type") or "auto")
+            params.get("identifier"),
+            str(params.get("input_type") or "auto"),
+            str(params.get("record_type") or "3d"),
         )
         if molecule is None:
             return {"molecule": None}
         return {
             "molecule": {
                 "title": getattr(molecule, "title", "") or "",
+                "cid": getattr(molecule, "cid", None),
+                "formula": getattr(molecule, "formula", None),
                 "atoms": [
                     {
                         "element": atom.element,
                         "x": float(atom.x),
                         "y": float(atom.y),
                         "z": float(atom.z),
+                        "charge": int(getattr(atom, "charge", 0) or 0),
                     }
                     for atom in molecule.atoms
                 ],
@@ -502,6 +508,65 @@ class Engine:
         return {"path": path, "count": len(records)}
 
     # --- ai -------------------------------------------------------------------------
+    def _pubchem_context(self, question, params):
+        params = params or {}
+        active = params.get("active_molecule") if isinstance(params.get("active_molecule"), dict) else {}
+        cid = active.get("cid")
+        if not cid:
+            match = re.search(r"(?:CID|cid)\s*[-#:]?\s*(\d{1,7})", str(question or ""))
+            if match:
+                cid = int(match.group(1))
+        if not cid:
+            return None
+        try:
+            payload = self.controller.chemicals.client.fetch_properties(
+                int(cid),
+                "cid",
+                properties=[
+                    "MolecularFormula", "MolecularWeight", "IUPACName", "Title",
+                    "CanonicalSMILES", "ConnectivitySMILES", "IsomericSMILES", "InChI", "InChIKey",
+                    "ExactMass", "MonoisotopicMass", "TPSA", "Complexity", "Charge",
+                    "HBondDonorCount", "HBondAcceptorCount", "HeavyAtomCount",
+                    "XLogP", "RotatableBondCount", "CovalentUnitCount", "IsotopeAtomCount",
+                    "AtomStereoCount", "DefinedAtomStereoCount", "UndefinedAtomStereoCount",
+                    "BondStereoCount", "DefinedBondStereoCount", "UndefinedBondStereoCount",
+                ],
+            )
+        except Exception:
+            return None
+        if not isinstance(payload, dict):
+            return None
+        props = ((payload.get("PropertyTable") or {}).get("Properties") or [{}])[0]
+        return {
+            "cid": int(cid),
+            "formula": props.get("MolecularFormula"),
+            "molar_mass": props.get("MolecularWeight"),
+            "iupac_name": props.get("IUPACName"),
+            "canonical_smiles": props.get("ConnectivitySMILES") or props.get("CanonicalSMILES") or props.get("SMILES"),
+            "tpsa": props.get("TPSA"),
+            "xlogp": props.get("XLogP"),
+            "h_bond_donors": props.get("HBondDonorCount"),
+            "h_bond_acceptors": props.get("HBondAcceptorCount"),
+            "heavy_atoms": props.get("HeavyAtomCount"),
+            "rotatable_bonds": props.get("RotatableBondCount"),
+            "title": props.get("Title"),
+            "inchi": props.get("InChI"),
+            "inchi_key": props.get("InChIKey"),
+            "exact_mass": props.get("ExactMass"),
+            "monoisotopic_mass": props.get("MonoisotopicMass"),
+            "complexity": props.get("Complexity"),
+            "charge": props.get("Charge"),
+            "covalent_unit_count": props.get("CovalentUnitCount"),
+            "isotope_atom_count": props.get("IsotopeAtomCount"),
+            "atom_stereo_count": props.get("AtomStereoCount"),
+            "defined_atom_stereo_count": props.get("DefinedAtomStereoCount"),
+            "undefined_atom_stereo_count": props.get("UndefinedAtomStereoCount"),
+            "bond_stereo_count": props.get("BondStereoCount"),
+            "defined_bond_stereo_count": props.get("DefinedBondStereoCount"),
+            "undefined_bond_stereo_count": props.get("UndefinedBondStereoCount"),
+            "source": "PubChem PUG REST JSON",
+        }
+
     def _ai_ask(self, params):
         params = params or {}
         question = str(params.get("question") or "")
@@ -523,6 +588,9 @@ class Engine:
                 }
             )
         tools["recent_experiments"] = recent
+        pubchem_context = self._pubchem_context(question, params)
+        if pubchem_context:
+            tools["pubchem_json"] = pubchem_context
         result = self.controller.ask_ai(question, {"agent_tools": tools})
         if not isinstance(result, dict):
             result = {"ok": False, "error": "invalid assistant result", "parsed": None,
@@ -566,6 +634,24 @@ class Engine:
                 + (f" (pH {float(max_slope['ph']):.3f})" if max_slope.get("ph") is not None else "")
                 + f" و مقدار آن **{float(max_slope['slope']):.3f} pH/mL** است."
             )
+        pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
+        if isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid"):
+            lines = [f"- CID: **{pubchem_ctx['cid']}**"]
+            if pubchem_ctx.get("formula"):
+                lines.append(f"- فرمول: **{pubchem_ctx['formula']}**")
+            if pubchem_ctx.get("molar_mass") is not None:
+                lines.append(f"- جرم مولی: **{float(pubchem_ctx['molar_mass']):.3f} g/mol**")
+            if pubchem_ctx.get("tpsa") is not None or pubchem_ctx.get("xlogp") is not None:
+                lines.append(f"- TPSA: **{pubchem_ctx.get('tpsa')} Å²** · XLogP: **{pubchem_ctx.get('xlogp')}**")
+            if pubchem_ctx.get("h_bond_donors") is not None:
+                lines.append(f"- دهنده/گیرنده پیوند H: **{pubchem_ctx.get('h_bond_donors')} / {pubchem_ctx.get('h_bond_acceptors')}**")
+            if pubchem_ctx.get("exact_mass") is not None:
+                lines.append(f"- جرم دقیق: **{float(pubchem_ctx['exact_mass']):.4f} Da**")
+            if pubchem_ctx.get("canonical_smiles"):
+                lines.append(f"- SMILES: `{pubchem_ctx['canonical_smiles']}`")
+            if pubchem_ctx.get("iupac_name"):
+                lines.append(f"- نام IUPAC: {pubchem_ctx['iupac_name']}")
+            markdown += "\n\n## داده PubChem (REST JSON)\n\n" + "\n".join(lines)
         return {
             "ok": bool(result.get("ok")),
             "error": result.get("error"),

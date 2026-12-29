@@ -1,4 +1,4 @@
-import { Float, OrbitControls } from "@react-three/drei";
+import { Float, OrbitControls, Sparkles } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Quaternion, Vector3 } from "three";
@@ -115,6 +115,25 @@ export function MenuScene({
         minPolarAngle={Math.PI / 3.2}
         maxPolarAngle={Math.PI / 1.8}
       />
+      <Sparkles count={70} scale={[11, 7, 5]} position={[0, 0, -1]} size={2.4} speed={0.35} color="#34d399" opacity={0.65} />
+      <group position={[0, 0.15, -3.6]}>
+        <mesh>
+          <sphereGeometry args={[3.35, 48, 48]} />
+          <meshStandardMaterial color="#062e23" roughness={0.95} metalness={0} />
+        </mesh>
+        <mesh>
+          <sphereGeometry args={[3.4, 28, 28]} />
+          <meshBasicMaterial color="#34d399" wireframe transparent opacity={0.09} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2.35, 0, 0.3]} position={[0, 0, 0.25]}>
+          <torusGeometry args={[4.05, 0.014, 8, 140]} />
+          <meshBasicMaterial color="#2dd4bf" transparent opacity={0.4} />
+        </mesh>
+        <mesh rotation={[Math.PI / 1.8, 0.4, -0.2]}>
+          <torusGeometry args={[4.45, 0.01, 8, 140]} />
+          <meshBasicMaterial color="#34d399" transparent opacity={0.2} />
+        </mesh>
+      </group>
       <group ref={group}>
         <Float speed={1.4} rotationIntensity={0.12} floatIntensity={0.35}>
           {MENU_NODES.map((node) =>
