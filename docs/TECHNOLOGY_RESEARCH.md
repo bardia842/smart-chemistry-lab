@@ -1,146 +1,139 @@
-# Technology Research — Smart Chemistry Lab QML Rebuild
+# گزارش تحقیق فناوری — Smart Chemistry Lab
 
-Date: 2026-12-29 · Branch: `qml-rebuild` · Scope: replace the PySide6 Widgets UI
-with a C++ / Qt 6 / Qt Quick (QML) frontend and keep the proven Python
-chemistry engine as the scientific core. All builds/tests/screenshots run on
-GitHub Actions (Windows + Linux runners); nothing is installed or executed in
-the development sandbox.
+تاریخ تحقیق: 2026-12-29
 
-## 1. Sources actually opened during this research
+این سند جایگزین تحقیق قبلی مختص Qt می‌شود. نسخه قبلی در تاریخچه Git شاخه
+`qml-rebuild` باقی مانده است. فناوری‌های هدف طبق مأموریت قطعی‌اند و در این
+سند فقط سازگاری نسخه‌ها، شیوه اتصال لایه‌ها و مجوزها بررسی شده است.
 
-| # | Source | URL | What was verified |
-|---|--------|-----|-------------------|
-| 1 | Qt Quick 3D documentation | https://doc.qt.io/qt-6/qtquick3d-index.html | Module purpose, `QtQuick3D` / `.Helpers` imports, CMake usage, PrincipledMaterial/PBR guides, dynamic model creation examples |
-| 2 | Qt Charts documentation | https://doc.qt.io/qt-6/qtcharts-index.html | **Deprecated since Qt 6.10**, Qt Graphs is the replacement, GPLv3/commercial license, requires `QApplication` |
-| 3 | FluentUI (zhuzichu520) GitHub | https://github.com/zhuzichu520/FluentUI | MIT, Qt 6 main branch, component catalog (FluButton, FluTextBox, FluNavigationView, FluTableView…), requires ShaderTool + Core5Compat; README redirects to “FluentUI Pro” |
-| 4 | KDE Kirigami (search + KDE docs) | https://invent.kde.org/frameworks/kirigami · https://develop.kde.org/docs/getting-started/kirigami/ | LGPL-2.0+/3.0, convergent mobile/desktop framework on Qt Quick Controls, KDE HIG identity, KF6/CMake-ECM build |
-| 5 | Qt TextEdit/Text QML docs (via search excerpts) | https://doc.qt.io/qt-6/qml-qtquick-textedit.html | Native `Text.MarkdownText` = CommonMark + GitHub tables/task lists since Qt 5.14 |
-| 6 | qmarkdown GitHub (search excerpt) | https://github.com/lebedenko/qmarkdown | MIT, cmark-based native QML MarkdownView, Qt ≥ 6.8, v0.3.0 early; links/images/tables not yet rendered |
-| 7 | Qt Advanced Docking System GitHub (search excerpt) | https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System | LGPL-2.1, **Widgets-only** docking framework (PySide6 bindings exist) |
-| 8 | Vazirmatn GitHub | https://github.com/rastikerdar/vazirmatn | SIL OFL-1.1, Persian/Arabic typeface, Latin glyphs combined from Roboto, 9 weights + variable font |
-| 9 | PySide6 QML guides (search excerpt) | https://www.pythonguis.com/tutorials/pyside6-qml-qtquick-python-application/ | Python-hosted QML is supported; backend objects exposed to QML |
+## ۱. نسخه‌های بررسی‌شده و انتخاب نهایی
 
-## 2. Options evaluated
+| فناوری | نسخه مبنای پین در مخزن | مجوز انتشار npm/crate | سازگاری |
+| --- | --- | --- | --- |
+| React | 19.x | MIT | پایه فرانت‌اند |
+| TypeScript | 5.9.x | Apache-2.0 | کنترل نوع کامل |
+| Vite | 8.x | MIT | نیازمند Node `^20.19` یا `>=22.12`؛ رانر Node 20.20 بررسی محلی پاس شد |
+| Tauri | 2.13.x | MIT یا Apache-2.0 | دسکتاپ، WebView2 در ویندوز |
+| React Three Fiber | 9.8.x | MIT | الزاماً React 19؛ با React 18 باید نسخه 8 نصب شود |
+| Three.js | 0.188.x | MIT | موتور رندر سه‌بعدی |
+| Apache ECharts | 6.1.x | Apache-2.0 | نمودارهای علمی و داشبورد |
+| Framer Motion | 15.x | MIT | انیمیشن و گذار صفحات |
+| Lucide React | 1.x | ISC | آیکون‌های خطی یکدست |
+| React Markdown | 10.x | MIT | رندر Markdown چت |
+| Remark GFM | 4.x | MIT | جدول و افزونه‌های GitHub در Markdown |
+| Rehype KaTeX | 7.x | MIT | فرمول ریاضی در چت |
+| KaTeX | 0.16.x | MIT | رندر ریاضی سمت کاربر |
 
-### 2.1 Frontend / host architecture
+منابع رسمی سازگاری که بررسی شدند:
 
-| Option | Pros | Cons | Verdict |
-|--------|------|------|---------|
-| **A. C++ Qt 6 host (QGuiApplication + QQmlApplicationEngine) + Python engine process over IPC** | Real C++/Qt6/QML stack as required; UI process isolated from engine crashes/network stalls; each side packaged/tested independently; engine needs no Qt at all (lean PyInstaller build); native file dialogs, `windeployqt` deployment | Two executables to package; IPC protocol to design/maintain | **CHOSEN** |
-| B. PySide6-hosted QML (Python owns QGuiApplication) | Single process, direct Python calls, fastest to wire | Not a C++ frontend; PySide6 in the shipped app (~large), previous Widgets app already proved heavy; user explicitly requires C++ | Rejected (requirement) |
-| C. Keep PySide6 Widgets, restyle | Lowest migration cost | Exactly the “cosmetic QSS fix” the mission forbids; no Qt Quick/Quick3D | Rejected |
+- مستندات ساخت پروژه Tauri 2 با `create-tauri-app` و قالب React/TypeScript:
+  https://v2.tauri.app/start/create-project/
+- راهنمای React Three Fiber و جفت‌شدن نسخه 9 با React 19:
+  https://r3f.docs.pmnd.rs/getting-started/installation
+- دانلود و مجوز Apache ECharts:
+  https://echarts.apache.org/en/download.html
 
-### 2.2 IPC between C++ frontend and Python engine
+## ۲. معماری اتصال لایه‌ها
 
-| Option | Assessment |
-|--------|------------|
-| **JSON Lines over stdio (QProcess pipes)** | **Chosen.** One JSON object per line `{id, method, params}` → `{id, ok, result\|error}`. Trivially debuggable, line-buffered streaming works for chat/lab updates, no ports/firewall/antivirus friction, works identically on Windows/Linux CI. |
-| Embed CPython (Python C API) | ABI coupling to a specific CPython build; PyInstaller-incompatible; an engine segfault kills the UI. Rejected. |
-| Local TCP/HTTP server | Port conflicts, Windows firewall prompts, security surface. Rejected. |
-| COM / D-Bus / named pipes | Platform-specific, much more code. Rejected. |
+| لایه | مسئولیت | روش اتصال |
+| --- | --- | --- |
+| React/TypeScript | تمام صفحات و تعاملات | فراخوانی سرویس Engine |
+| Tauri/Rust | پنجره دسکتاپ، Process موتور، مجوزهای بومی | فرمان `engine_call` روی IPC داخلی Tauri |
+| Python Engine | محاسبات شیمی، PubChem، AI، SQLite، خروجی | پروتکل JSON-Lines روی stdin/stdout موجود |
+| SQLite | کش مواد، مواد ذخیره‌شده، تاریخچه، گفت‌وگو | تحت مالکیت Python Engine |
+| Three.js | آزمایشگاه مجازی و نمایش مولکول | صحنه‌های React Three Fiber |
 
-### 2.3 UI component libraries
+دلیل انتخاب JSON-Lines: همین پروتکل در موتور فعلی واقعی و تست‌شده است،
+نیاز به پورت، فایروال یا مجوز شبکه لوکال ندارد و با بستن فرانت‌اند،
+فرآیند موتور هم به‌صورت کنترل‌شده پایان می‌یابد. Rust یک مالک واحد برای
+`Child`، نویسنده stdin و خواننده stdout دارد؛ درخواست‌ها شناسه یکتا می‌گیرند
+و صف داخلی از تداخل پاسخ‌ها جلوگیری می‌کند. در حالت مرورگر، یک
+`BrowserEngine` با همان قرارداد TypeScript جایگزین می‌شود تا توسعه و
+اسکرین‌شات بدون Tauri ممکن باشد؛ PubChem در مرورگر مستقیماً از PUG REST
+خوانده می‌شود و محاسبه pH مرورگر فقط جایگزین نمایشی همان الگوریتم حل
+معادله بار است، نه منبع حقیقت نسخه دسکتاپ.
 
-| Library | License | Maintenance / fit | Verdict |
-|---------|---------|-------------------|---------|
-| FluentUI (zhuzichu520/FluentUI) | MIT | Active (4.6k★ class project; Qt 6 branch), rich catalog (navigation, table, dialogs, toasts). **But:** upstream README now redirects to “FluentUI Pro”; requires Qt ShaderTool + Core5Compat; identity is Microsoft Fluent (not our scientific dark-navy identity); RTL/Persian behaviour unverified; frameless-window helpers are Windows-centric. | **Not adopted as a dependency.** Fluent *principles* (spacing/elevation/state discipline) inform our own components. Revisit if Pro stabilises with verified RTL support. |
-| KDE Kirigami | LGPL-2.0+/3.0 | Mature KDE Frameworks 6, convergent design, but KDE/Breeze visual identity, KF6/ECM build chain on Windows, heavier packaging; Persian scientific-desktop fit is incidental. | Rejected (identity + packaging weight). |
-| Qt Advanced Docking System | LGPL-2.1 | Excellent for Widgets IDE-style docking; **does not apply to a QML frontend**; our layouts are fixed scientific pages, not free docking. | Rejected (wrong toolkit). |
-| Built-in Qt Quick Controls styles (Material/Universal/Fusion) | Qt LGPL/commercial (dynamic linking) | Material style imposes Google identity and touch metrics; Universal is Windows-centric; limited RTL form control. | Rejected as visual identity. |
-| **Qt Quick Controls “Basic” + in-project components on a central Theme singleton** | Qt (LGPL dynamic link) | Full control of RTL, Persian typography, scientific form states; zero extra deps; components sized to this app only. | **CHOSEN** (components: Sidebar/NavItem, Button, TextField, ComboBox, Switch, Slider-row, Card, StatCard, Toast, TableRow/List, Dialogs, LoadingIndicator, ProgressBar, Tabs) |
+## ۳. بسته‌بندی موتور Python برای دسکتاپ
 
-### 2.4 Markdown rendering (chat)
+دو مسیر در نظر گرفته شد:
 
-| Option | Assessment |
-|--------|------------|
-| **Qt native `Text`/`TextEdit` with `textFormat: Text.MarkdownText`** | CommonMark + GitHub tables & task lists built into Qt Quick since 5.14 (source #5). Zero dependencies, correct Persian shaping via the text engine. **Chosen as the rendering core**, wrapped by our own block component that adds styled code boxes, table grids, blockquote rules and section spacing around it. |
-| qmarkdown (MIT, cmark) | Promising native renderer, but v0.3.0 “bounded slice”: links/images/tables not yet rendered, Qt ≥ 6.8, API explicitly unstable (source #6). Rejected for now; documented as future candidate. |
-| QWebEngineView HTML | Huge runtime/memory cost, previous project decision already against it. Rejected. |
-| Hand-written full CommonMark parser | Reinventing a standard; error-prone. Rejected (only a thin *block splitter* is hand-written: fenced code, tables, headings are routed to native/styled items). |
+| گزینه | نتیجه |
+| --- | --- |
+| PyInstaller تک‌فایل به‌عنوان Sidecar کنار Tauri | انتخاب نهایی؛ همان موتور فعلی بدون بازنویسی علمی |
+| همراه‌کردن مفسر Python و سورس | حجم و ریسک مسیر بیشتر؛ فقط برای توسعه |
+| جاسازی CPython در Rust | وابستگی ABI و ریسک کرش کل برنامه؛ رد شد |
+| سرور HTTP لوکال Python | پورت، فایروال و سطح حمله اضافه؛ رد شد |
 
-### 2.5 Charts
+در CI ویندوز ابتدا موتور با PyInstaller از `engine/engine_main.py` ساخته
+می‌شود، سپس خروجی Tauri همان فایل را به‌عنوان دارایی همراه برنامه بسته‌بندی
+می‌کند. Rust مسیر Sidecar را کنار فایل اجرایی برنامه پیدا می‌کند و در
+توسعه محلی به `engine/engine_main.py` برمی‌گردد.
 
-| Option | Assessment |
-|--------|------------|
-| Qt Charts | **Deprecated since Qt 6.10**, GPLv3/commercial licensing (source #2), requires `QApplication`. Rejected. |
-| Qt Graphs | Official replacement with native RHI rendering; API still maturing across 6.8–6.10 and adds a module to deploy. Deferred. |
-| **Custom QML chart (QtQuick Shapes)** | Polyline + axes + equivalence marker + hover readout; zero extra modules/licenses; labels/RTL fully controlled; 220-point titration curves are trivial for ShapePath. **Chosen.** Exported PNG charts still come from the Python engine (Matplotlib) as before. |
+## ۴. کتابخانه‌های رابط کاربری بررسی‌شده
 
-### 2.6 3D visualisation
+| سیستم | مجوز | نتیجه |
+| --- | --- | --- |
+| shadcn/ui | MIT | الگوی خوبی است، ولی در این پروژه کامپوننت‌های اختصاصی روی توکن‌های Design System خودمان سبک‌تر و فارسی/RTL-محورترند |
+| Radix UI | MIT | برای Dialog و primitives پیچیده مفید است، اما برای شروع، کنترل کامل فرم‌های علمی با سیستم اختصاصی انتخاب شد |
+| Mantine | MIT | غنی ولی پرحجم و دارای هویت بصری آماده |
+| Fluent UI | MIT | هویت مایکروسافت و سنگینی سازمانی نامتناسب با محصول علمی مستقل |
+| Material UI | MIT | هویت بصری گوگل و فاصله از برند آزمایشگاه |
 
-| Option | Assessment |
-|--------|------------|
-| **Qt Quick 3D** (`View3D`, PrincipledMaterial incl. transmission/opacity, lights+shadows, `QtQuick3D.Helpers` orbit camera, dynamic node creation per source #1) | Native to the QML scene graph; same process/GPU path as the UI; procedural glassware (beaker/burette/erlenmeyer/flask/stand/magnetic stirrer/hotplate) built from meshes with transparent PBR glass and coloured liquid volumes; molecule atoms/bonds created dynamically from engine SDF data. **Chosen for both lab and molecule scenes.** |
-| VTK / PyVista | Superb scientific visualisation, but very large native/Python stacks and awkward embedding into a Quick scene (offscreen-render → texture); would dominate package size. Rejected for the interactive UI scenes; may return later for offline analysis views. |
-| Keep previous custom OpenGL (Python) | Worked, but it is a Widgets/Python artefact; superseded by the QML architecture. Archived, not deleted (see migration plan). |
+تصمیم نهایی: Design System اختصاصی پروژه با توکن‌های CSS، کامپوننت‌های
+`Button`، `Input`، `Select`، `Switch`، `Slider`، `Card`، `Badge`،
+`Dialog` و وضعیت‌های loading/error/empty/focus. آیکون‌ها فقط Lucide‌اند تا
+زبان بصری یکدست بماند.
 
-### 2.7 Fonts
+## ۵. نمودارها
 
-See `docs/TYPOGRAPHY.md`. Decision: **Vazirmatn** (SIL OFL-1.1, bundled static weights already in `assets/fonts/`): native Persian/Arabic shaping, Roboto-derived Latin glyphs for formulas/numbers, proven in the running app’s screenshots.
+Apache ECharts نسخه ۶ انتخاب شد چون روی Canvas رندر می‌شود، با منحنی
+۲۴۰ نقطه‌ای تیتراسیون و نمودارهای داشبورد مشکلی ندارد، مجوز Apache-2.0
+دارد و بدون Wrapper سنگین مستقیماً از React مدیریت می‌شود. چرخه حیات نمودار
+در کامپوننت اختصاصی پروژه ساخته و هنگام unmount آزاد می‌شود؛ در حالت
+تغییر تم، نمودار با پالت جدید بازسازی می‌شود.
 
-## 3. Final architecture
+## ۶. سه‌بعدی
 
+React Three Fiber 9 با React 19 جفت می‌شود و Three.js را به‌صورت Declarative
+در React ارائه می‌کند. برای آزمایشگاه مجازی از هندسه‌های رویه‌ای Three.js
+استفاده می‌شود: بورت استوانه‌ای درجه‌بندی‌شده، ارلن مخروطی، بشر استوانه‌ای،
+پایه و گیره، مایع رنگی و همزن. مدل‌های GLB بیرونی دانلود نمی‌شوند، چون
+مجوز و منشأ هر مدل باید جداگانه بررسی شود و هندسه‌های آزمایشگاهی پایه با
+مش‌های داخلی کیفیت کافی و حجم صفر دارند.
+
+برای مولکول، داده واقعی اتم و پیوند از PubChem SDF می‌آید و در حالت
+Ball-and-Stick، Space-Filling و Stickنمایش داده می‌شود. کنترل دوربین با
+OrbitControls انجام می‌شود.
+
+## ۷. چت و Markdown
+
+رندر چت با `react-markdown`، `remark-gfm` برای جدول و `rehype-katex` برای
+فرمول‌ها انجام می‌شود. عرض ستون گفت‌وگو تمام عرض محتواست؛ پیام کاربر در
+سمت راست و پاسخ دستیار در سمت چپ قرار می‌گیرد. بلوک کد دکمه Copy دارد و
+پیام خطادار با Retry دوباره ارسال می‌شود.
+
+## ۸. فونت و دوزبانگی
+
+Vazirmatn با مجوز OFL-1.1 که از قبل در `assets/fonts/` پروژه بود حفظ می‌شود.
+همین فونت گلیف لاتین مناسب فرمول و عدد هم دارد. حالت فارسی `dir=rtl` و
+انگلیسی `dir=ltr` است؛ فرمول‌ها داخل متن با `dir=ltr` و فونت مونو جدا
+نمایش داده می‌شوند تا ترتیب نمایش آن‌ها به هم نریزد.
+
+## ۹. نتیجه تحقیق
+
+ترکیب نهایی بدون تغییر پابرجاست:
+
+```text
+Tauri 2 + Rust
+React 19 + TypeScript + Vite 8
+Three.js + React Three Fiber 9
+Framer Motion
+Apache ECharts 6
+Python Engine موجود با پروتکل JSON-Lines
+SQLite موجود
 ```
-┌──────────────────────────── C++ host (Qt 6, QML) ────────────────────────────┐
-│ main.cpp: QGuiApplication, fonts, QQmlApplicationEngine                      │
-│ C++ context objects: EngineClient (QProcess + JSON-lines IPC),               │
-│                      AppSettings (QSettings), FileHelper (save image/text)   │
-│ qml/ (module SmartChemistryLab):                                             │
-│   Theme.qml (design-token singleton) · components/ · pages/ (9 pages)        │
-│   LabScene3D.qml · MoleculeScene3D.qml · TitrationChart.qml · MarkdownView   │
-└──────────────────────────────────────┬───────────────────────────────────────┘
-                          JSON lines / stdio (QProcess)
-┌──────────────────────────────────────▼── Python engine (chemistry-engine) ───┐
-│ engine/engine_main.py: reads {id,method,params}, writes {id,ok,result|error} │
-│ Reuses unchanged: chemistry_engine · chemical_database (PubChem) · database  │
-│ (SQLite) · virtual_lab simulation · ai_assistant · safety · reporting ·      │
-│ app.controllers (AppController) · app.services.export_service (PDF/Excel…)   │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
 
-* **State ownership:** the engine process owns the simulation, current chemical,
-  DB session and AI session (single stateful `AppController`). The frontend is a
-  view: every action is a request; every response carries fresh state/curve.
-* **Threading:** the engine is single-threaded over stdio but multi-second work
-  (PubChem fetch, AI guest flow) runs in a worker thread *inside* the engine
-  with the same JSON-lines replies; the UI never blocks (EngineClient queues by
-  id; QML shows busy states). AI “streaming” is delivered as the final structured
-  result (the guest provider itself is request/response; no fabricated token
-  streaming).
-* **Qt version pinning:** Qt **6.8 LTS** via `jurplel/install-qt-action` in CI
-  (`modules: qtcharts` NOT used; `qtquick3d` required). CMake `qt_add_qml_module`
-  embeds/styles QML into the executable; `windeployqt` (Windows) /
-  `linuxdeployqt`-style manual bundling (Linux screenshots) produce the portable
-  folder. Qt modules are used dynamically (DLLs shipped) consistent with LGPL use.
-* **Packaging:** `dist/SmartChemistryLab/` = C++ exe + Qt runtime + `chemistry-engine.exe`
-  (PyInstaller onefile, no PySide6) + embedded fonts/QML. A portable ZIP artifact
-  is the release deliverable; an installer (Inno Setup) is a follow-up once the
-  portable build is green on Windows.
-
-## 4. Migration plan
-
-1. **Research + docs** (this file, `TYPOGRAPHY.md`) — done before code.
-2. **Archive** the PySide6 Widgets UI (`app/main_window.py`, `app/panels/`,
-   `app/widgets/`, old GUI tests) under `legacy/python-widgets-ui/`; keep the
-   Python backend (`app/controllers`, `app/services`, `modules/`, `database/`).
-3. **Engine**: `engine/engine_main.py` JSON-lines server wrapping `AppController`
-   (lab, PubChem, materials, molecule SDF, AI, history, reports, project files,
-   QA seed hook used *only* by the screenshot CLI).
-4. **C++ host + QML**: CMake project, Theme/design system, component library,
-   9 pages, Quick3D lab + molecule scenes, custom Shape chart, Markdown chat.
-5. **CI**: `qml-build.yml` (Windows: Qt+CMake build, engine PyInstaller build,
-   windeployqt, smoke-run screenshot), `qml-screenshots.yml` (Linux Xvfb+Mesa:
-   `--screenshot` CLI captures all 9 pages both themes → `docs/screenshots/`),
-   `ci.yml` updated (engine/unit/scientific/integration tests, no old GUI tests).
-6. **Iterate on real screenshots** (fix visual defects, re-run), update
-   `docs/UI_PREVIEW.md`, merge `qml-rebuild` → `main`, verify main-branch CI +
-   Windows builds green.
-
-## 5. Rejected-library summary (one line each)
-
-FluentUI — upstream redirects to Pro, identity/RTL mismatch, extra Qt modules.
-Kirigami — KDE identity + KF6 Windows packaging weight. ADS — Widgets-only.
-Qt Charts — deprecated 6.10 + GPLv3 + QApplication requirement. Qt Graphs —
-deferred (maturing API). qmarkdown — v0.3, tables/links/rendering incomplete.
-QWebEngine — size/memory. VTK/PyVista — embedding/size unsuitable for Quick scenes.
-PySide6 single-process QML — not a C++ frontend; heavy runtime.
+ریسک اصلی مهاجرت، رابط کاربری نیست؛ بسته‌بندی موتور Python به‌صورت
+Sidecar در ویندوز است. این ریسک در CI ویندوز با ساخت واقعی Tauri و اجرای
+اسموک تست موتور پوشش داده می‌شود و تا سبز شدن آن، شاخه‌های `main` و
+`qml-rebuild` دست‌نخورده می‌مانند.
