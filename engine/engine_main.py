@@ -44,7 +44,7 @@ from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 
 
 # ---------------------------------------------------------------------------
@@ -977,8 +977,9 @@ def main(argv=None) -> int:
     db_path = args.db or os.environ.get("SMART_LAB_DB") or str(
         Path(tempfile.gettempdir()) / "smart-chemistry-lab.db"
     )
-    engine = Engine(db_path)
+    engine = None
     try:
+        engine = Engine(db_path)
         if args.smoke:
             ping = engine.handle("ping")
             lab = engine.handle(
@@ -993,8 +994,21 @@ def main(argv=None) -> int:
             return 0
         serve(engine)
         return 0
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        try:
+            log_path = Path(db_path).parent / "engine-error.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(traceback.format_exc() + "\n")
+        except Exception:
+            pass
+        return 1
     finally:
-        engine.close()
+        if engine is not None:
+            engine.close()
 
 
 if __name__ == "__main__":

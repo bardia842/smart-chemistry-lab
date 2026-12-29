@@ -182,7 +182,7 @@ export function SettingsPage() {
           <div className="kv-grid">
             <div className="kv-item">
               <div className="kv-key">{t("نسخه", "Version")}</div>
-              <div className="kv-value mono">2.3.0</div>
+              <div className="kv-value mono">2.3.1</div>
             </div>
             <div className="kv-item">
               <div className="kv-key">{t("معماری", "Architecture")}</div>

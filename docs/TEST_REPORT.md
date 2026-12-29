@@ -160,3 +160,41 @@ a clean three-dot menu, not a loose trash icon.
 | `pytest` (incl. new `tests/test_pubchem_json.py`) | 39 passed |
 | Browser E2E with one real compound (caffeine CID 2519) across sections: Molecule viewer (all-params list), PubChem search + add to saved materials, Saved Materials, AI chat (PubChem JSON section), Dashboard active-molecule card | Passed, zero page errors; screenshots `v232_*.png` |
 | Windows CI build + GitHub Release v2.3.0 | Triggered by push; release published only after a green Windows run |
+
+## 8) v2.3.1 hotfix — installed-app crash + button alignment (2026-12-29)
+
+User report on installed v2.3.0: Dashboard showed `Python engine exited unexpectedly`
+and PubChem search for `water` spun forever. Root-cause class: the frozen sidecar
+died on the user's machine, but `src-tauri/src/lib.rs` sent engine stderr to
+`Stdio::null()`, so neither the UI nor any log could say why. The Windows CI only
+ran `--smoke`, which passed on the runner but proved nothing about the installed app.
+
+Fixes:
+- Rust: sidecar stderr now appends to `<app-data>/logs/engine-stderr.log`; the EOF
+  error returned to the UI includes the last 600 chars of that log. `PYTHONUNBUFFERED=1`
+  and `PYTHONIOENCODING=utf-8` are set for the child. Bundled-exe lookup also checks
+  the Tauri resource dir and the triple-suffixed file names.
+- Python: `main()` writes a full traceback to `engine-error.log` next to the DB on
+  any startup/serve crash (and returns exit code 1 instead of silently dying).
+- TypeScript: if a Tauri `engine_call`/`engine_call_to_path` invoke fails, the app
+  automatically retries through the built-in local engine (same math + PubChem JSON),
+  so a dead sidecar no longer bricks Dashboard/PubChem. The original invoke error is
+  rethrown only if the local engine also fails.
+- CI: new `scripts/engine_smoke.py` drives ping → dashboard → lab.reset → dashboard
+  over real JSON-lines; the Windows workflow runs it against both the freshly built
+  PyInstaller sidecar and the exe bundled into the Tauri app, so a frozen-only
+  dashboard crash now fails CI before packaging.
+- Button/form alignment (user complaint: buttons staggered up/down): in `.row`
+  containers buttons and inputs/selects share `min-height: 42px`, and rows containing
+  `.field` use `align-items: flex-end`, so a bare button bottom-aligns with the
+  labeled input next to it. Verified visually in `v233_02` (PubChem search row),
+  `v233_04` (lab add-base row), `v233_06` (settings cards).
+
+Verification: `tsc --noEmit` clean; pytest 39 passed; `scripts/engine_smoke.py`
+against the source engine OK (ping + dashboard pH≈1.0 + lab.reset + dashboard);
+browser E2E with zero page errors — `water` search returns real PubChem CID 962
+data (the exact query that hung in v2.3.0), Dashboard shows live pH 1.000 +
+25.00 mL equivalence, molecule page renders H2O 3D from PubChem JSON, lab 3D
+scene renders. Screenshots: `docs/screenshots/v233_01…06`. Rust changes are
+compiled by the Windows CI (sandbox rustc 1.85 < required 1.92); the CI run also
+executes the new JSON-lines smoke against the bundled exe.

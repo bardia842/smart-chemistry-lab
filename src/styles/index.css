@@ -2579,3 +2579,20 @@ body {
   text-align: end;
   word-break: break-all;
 }
+
+/* ===================== v2.3.2 — consistent button rows =====================
+   Buttons next to labeled fields align to the field's bottom edge (same line
+   as the input), and every button in a row shares one height — no more
+   staggered up/down buttons in forms. */
+.row > .btn {
+  flex: 0 0 auto;
+  min-height: 42px;
+}
+form.row,
+.row:has(.field) {
+  align-items: flex-end;
+}
+.row .input,
+.row .select {
+  min-height: 42px;
+}

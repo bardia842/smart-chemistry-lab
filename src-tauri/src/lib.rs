@@ -11,6 +11,7 @@ struct EngineProcess {
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     next_id: u64,
+    log_path: Option<PathBuf>,
 }
 
 impl Drop for EngineProcess {
@@ -52,13 +53,34 @@ impl EngineManager {
         dir
     }
 
+    fn engine_log_path(&self) -> Option<PathBuf> {
+        if let Ok(dir) = self.app.path().app_data_dir() {
+            let logs = dir.join("logs");
+            let _ = fs::create_dir_all(&logs);
+            return Some(logs.join("engine-stderr.log"));
+        }
+        None
+    }
+
     fn spawn_process(&self) -> Result<EngineProcess, String> {
         let db_path = self.database_path();
+        let log_path = self.engine_log_path();
+        let stderr_target: Stdio = match &log_path {
+            Some(path) => fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .map(Stdio::from)
+                .unwrap_or_else(|_| Stdio::null()),
+            None => Stdio::null(),
+        };
         let mut command = self.engine_command(&db_path);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(stderr_target)
+            .env("PYTHONUNBUFFERED", "1")
+            .env("PYTHONIOENCODING", "utf-8");
         let mut child = command.spawn().map_err(|err| format!("could not start Python engine: {err}"))?;
         let stdin = child.stdin.take().ok_or_else(|| "engine stdin unavailable".to_string())?;
         let stdout = child.stdout.take().ok_or_else(|| "engine stdout unavailable".to_string())?;
@@ -67,6 +89,7 @@ impl EngineManager {
             stdin,
             stdout: BufReader::new(stdout),
             next_id: 1,
+            log_path,
         })
     }
 
@@ -83,7 +106,7 @@ impl EngineManager {
             return command;
         }
 
-        if let Some(exe) = bundled_engine_executable() {
+        if let Some(exe) = bundled_engine_executable(&self.app) {
             let mut command = Command::new(exe);
             command.arg("--db").arg(db_path);
             return command;
@@ -140,7 +163,22 @@ impl EngineProcess {
                 .read_line(&mut response_line)
                 .map_err(|err| format!("could not read from Python engine: {err}"))?;
             if read == 0 {
-                return Err("Python engine exited unexpectedly".to_string());
+                let mut hint = String::new();
+                if let Some(path) = &self.log_path {
+                    let tail = fs::read_to_string(path)
+                        .map(|content| {
+                            let text = content.trim();
+                            let skip = text.chars().count().saturating_sub(600);
+                            text.chars().skip(skip).collect::<String>()
+                        })
+                        .unwrap_or_default();
+                    if tail.is_empty() {
+                        hint = format!(" (see {})", path.display());
+                    } else {
+                        hint = format!(" ({}: ...{})", path.display(), tail);
+                    }
+                }
+                return Err(format!("Python engine exited unexpectedly{hint}"));
             }
             if response_line.trim().is_empty() {
                 continue;
@@ -171,14 +209,30 @@ fn python_executable() -> &'static str {
     }
 }
 
-fn bundled_engine_executable() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?.to_path_buf();
-    let names = ["chemistry-engine.exe", "chemistry-engine"];
-    for name in names {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+fn bundled_engine_executable(app: &AppHandle) -> Option<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            dirs.push(dir.to_path_buf());
+        }
+    }
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        dirs.push(resource_dir);
+    }
+    let names = [
+        "chemistry-engine.exe",
+        "chemistry-engine",
+        "chemistry-engine-x86_64-pc-windows-msvc.exe",
+        "chemistry-engine-x86_64-pc-windows-msvc",
+        "chemistry-engine-aarch64-apple-darwin",
+        "chemistry-engine-x86_64-unknown-linux-gnu",
+    ];
+    for dir in &dirs {
+        for name in names {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
     None

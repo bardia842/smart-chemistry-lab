@@ -285,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.3.0", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.3.1", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -570,10 +570,20 @@ export async function engineCall<T = unknown>(method: string, params: Record<str
       /* localStorage unavailable */
     }
   }
+  let localResult: T;
   if (isTauriRuntime()) {
-    return (await invoke("engine_call", { method, params })) as T;
+    try {
+      return (await invoke("engine_call", { method, params })) as T;
+    } catch (invokeError) {
+      try {
+        localResult = (await localEngine.call(method, params)) as T;
+      } catch {
+        throw invokeError;
+      }
+    }
+  } else {
+    localResult = (await localEngine.call(method, params)) as T;
   }
-  const localResult = (await localEngine.call(method, params)) as T;
   if (method === "ai.ask") {
     const activeMolecule = (params as { active_molecule?: { cid?: number | null } }).active_molecule;
     const questionText = String((params as { question?: unknown }).question ?? "");
@@ -606,7 +616,15 @@ export async function engineCallToPath<T = unknown>(
   filename: string,
 ): Promise<T> {
   if (isTauriRuntime()) {
-    return (await invoke("engine_call_to_path", { method, params, filename })) as T;
+    try {
+      return (await invoke("engine_call_to_path", { method, params, filename })) as T;
+    } catch (invokeError) {
+      try {
+        return (await localEngine.call(method, params)) as T;
+      } catch {
+        throw invokeError;
+      }
+    }
   }
   return (await localEngine.call(method, params)) as T;
 }
