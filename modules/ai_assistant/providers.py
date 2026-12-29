@@ -84,6 +84,17 @@ class OpenAICompatibleProvider(AIProvider):
                 yield delta
 
 
+class RateLimitedError(RuntimeError):
+    """The guest endpoint answered HTTP 429 (hourly message cap)."""
+
+
+def _guest_http_error(resp, what: str):
+    detail = (resp.text or "")[:300]
+    if resp.status_code == 429:
+        return RateLimitedError(f"guest {what} HTTP 429: {detail}")
+    return RuntimeError(f"guest {what} HTTP {resp.status_code}: {detail}")
+
+
 class GuestChatGPTProvider(AIProvider):
     name = "chatgpt-android-guest"
 
@@ -146,9 +157,7 @@ class GuestChatGPTProvider(AIProvider):
             json={}, timeout=self.timeout,
         )
         if resp.status_code != 200:
-            raise RuntimeError(
-                f"guest chat-requirements HTTP {resp.status_code}: {(resp.text or '')[:300]}"
-            )
+            raise _guest_http_error(resp, "chat-requirements")
         self._sentinel = self._find_token(resp.json())
         if not self._sentinel:
             raise RuntimeError("could not obtain sentinel token from guest endpoint")
@@ -175,9 +184,7 @@ class GuestChatGPTProvider(AIProvider):
             json=body, timeout=self.timeout,
         )
         if resp.status_code != 200:
-            raise RuntimeError(
-                f"guest conversation prepare HTTP {resp.status_code}: {(resp.text or '')[:300]}"
-            )
+            raise _guest_http_error(resp, "conversation prepare")
         data = resp.json()
         self._conduit = data.get("conduit_token") or data.get("token")
         if not self._conduit:
@@ -186,6 +193,7 @@ class GuestChatGPTProvider(AIProvider):
     def _build_body(self, messages, conversation_id, parent_id, model, temperature):
         system_text = ""
         last_user = ""
+        transcript = []
         for m in messages:
             role = m.get("role")
             content = m.get("content", "")
@@ -193,9 +201,23 @@ class GuestChatGPTProvider(AIProvider):
                 system_text = content
             elif role == "user":
                 last_user = content
-        full_text = last_user
-        if system_text and not conversation_id:
-            full_text = f"{system_text}\n\n{last_user}"
+                transcript.append(f"کاربر: {content}")
+            elif role == "assistant":
+                transcript.append(f"دستیار: {content}")
+        if conversation_id:
+            # Server-side conversation keeps its own memory.
+            full_text = last_user
+        elif len(transcript) > 1:
+            # Fresh server conversation (first turn or after a rate-limit
+            # reset): replay the locally stored history so the assistant
+            # keeps its memory across the reset.
+            blocks = []
+            if system_text:
+                blocks.append(system_text)
+            blocks.append("[تاریخچه گفتگو]\n" + "\n\n".join(transcript))
+            full_text = "\n\n".join(blocks)
+        else:
+            full_text = f"{system_text}\n\n{last_user}" if system_text else last_user
         message_id = str(uuid.uuid4())
         body = {
             "action": "next",
@@ -272,7 +294,7 @@ class GuestChatGPTProvider(AIProvider):
         return None
 
     @staticmethod
-    def _apply_frames(frames):
+    def _apply_frames(frames, strip=True):
         text = ""
         message_state = {}
 
@@ -346,19 +368,20 @@ class GuestChatGPTProvider(AIProvider):
 
         for frame in frames or []:
             apply(frame)
-        clean = text.strip()
+        clean = text.strip() if strip else text
         if clean.startswith("<escape>"):
             clean = clean[len("<escape>"):]
         if clean.endswith("</escape>"):
             clean = clean[: -len("</escape>")]
-        return clean.strip(), message_state
+        return (clean.strip() if strip else clean), message_state
 
     @staticmethod
     def _reconstruct(frames):
         text, _state = GuestChatGPTProvider._apply_frames(frames)
         return text
 
-    def complete(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
+    def _stream_conversation(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None):
+        """Yield incremental text deltas; return (text, conv_id, parent_id)."""
         self._require_sentinel()
         self._require_conduit(conversation_id, parent_id, model)
         body, message_id = self._build_body(messages, conversation_id, parent_id, model, temperature)
@@ -367,12 +390,11 @@ class GuestChatGPTProvider(AIProvider):
             url, headers=self._headers(), json=body, timeout=self.timeout, stream=True
         )
         if resp.status_code != 200:
-            raise RuntimeError(
-                f"guest conversation HTTP {resp.status_code}: {(resp.text or '')[:300]}"
-            )
+            raise _guest_http_error(resp, "conversation")
         frames = []
         new_conv_id = conversation_id
         new_parent = message_id
+        sent = ""
         for line in resp.iter_lines(decode_unicode=True):
             if not line or not line.startswith("data:"):
                 continue
@@ -393,6 +415,12 @@ class GuestChatGPTProvider(AIProvider):
             if parent:
                 new_parent = parent
             frames.append(frame)
+            text_now, _state = self._apply_frames(frames, strip=False)
+            if text_now.startswith(sent) and len(text_now) > len(sent):
+                yield text_now[len(sent):]
+                sent = text_now
+            elif text_now != sent:
+                sent = text_now
         text, message_state = self._apply_frames(frames)
         if isinstance(message_state, dict):
             if message_state.get("conversation_id"):
@@ -420,12 +448,30 @@ class GuestChatGPTProvider(AIProvider):
                 pass
         return text, new_conv_id, new_parent
 
-    def stream(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
-        text, conv, parent = self.complete(
+    def complete(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
+        gen = self._stream_conversation(
             messages, temperature=temperature, conversation_id=conversation_id,
             parent_id=parent_id, model=model, **kwargs
         )
-        yield text
+        try:
+            while True:
+                next(gen)
+        except StopIteration as stop:
+            return stop.value
+
+    def stream(self, messages, temperature=0.2, conversation_id=None, parent_id=None, model=None, **kwargs):
+        gen = self._stream_conversation(
+            messages, temperature=temperature, conversation_id=conversation_id,
+            parent_id=parent_id, model=model, **kwargs
+        )
+        try:
+            while True:
+                yield next(gen)
+        except StopIteration as stop:
+            value = stop.value
+            if isinstance(value, tuple) and len(value) == 3:
+                return value[1], value[2]
+            return None
 
 
 def get_provider(mode: str = None):

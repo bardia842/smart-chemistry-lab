@@ -111,6 +111,18 @@ export function MoleculePage() {
   const [skeletal, setSkeletal] = useState<MoleculeData>(MOLECULE_PRESETS[0].molecule);
   const [skeletalLoading, setSkeletalLoading] = useState(false);
   const [selectedCid, setSelectedCid] = useState<number | null>(MOLECULE_PRESETS[0].cid);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("scl-active-molecule");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { cid?: number };
+        if (parsed.cid) setSelectedCid(parsed.cid);
+      }
+    } catch {
+      /* localStorage unavailable */
+    }
+  }, []);
   const [formulaText, setFormulaText] = useState(MOLECULE_PRESETS[0].formula);
   const [pubchemProps, setPubchemProps] = useState<PubChemProperties | null>(null);
   const [zoom2d, setZoom2d] = useState(1);

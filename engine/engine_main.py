@@ -43,8 +43,9 @@ from app.services.export_service import (
 from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec
+from modules.ai_assistant.assistant import extract_scl_actions
 
-VERSION = "2.3.1"
+VERSION = "2.4.0"
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +60,31 @@ def context_summary(context: dict) -> str:
         f"{context.get('base_concentration')} mol/L | حجم افزوده: {context.get('base_volume_ml')} mL | "
         f"pH فعلی موتور: {measured_text}"
     )
+
+
+def _describe_species(item) -> str:
+    """One Persian line for a reactant/product entry (never a dict repr)."""
+    if isinstance(item, dict):
+        name = str(item.get("name") or item.get("title") or "").strip()
+        formula = str(item.get("formula") or item.get("molecular_formula") or "").strip()
+        label = name
+        if formula and formula != name:
+            label = f"{name} ({formula})" if name else formula
+        bits = [label] if label else []
+        conc = item.get("concentration_mol_L", item.get("concentration"))
+        if conc is not None:
+            bits.append(f"غلظت `{conc}` مول/لیتر")
+        vol = item.get("volume_ml")
+        if vol is not None:
+            bits.append(f"حجم `{vol}` میلی‌لیتر")
+        if item.get("protons"):
+            bits.append(f"پروتون قابل‌تبادل: {item['protons']}")
+        if item.get("hydroxides"):
+            bits.append(f"هیدروکسید: {item['hydroxides']}")
+        if item.get("pubchem_cid") or item.get("cid"):
+            bits.append(f"PubChem CID {item.get('pubchem_cid') or item.get('cid')}")
+        return " — ".join(bits) if bits else json.dumps(item, ensure_ascii=False)
+    return str(item)
 
 
 def result_to_markdown(parsed, internal: dict, context_text: str) -> str:
@@ -80,9 +106,9 @@ def result_to_markdown(parsed, internal: dict, context_text: str) -> str:
         reactants = parsed.get("reactants") or []
         products = parsed.get("products") or []
         if reactants:
-            equations.append("- **واکنش‌دهنده‌ها:** " + "، ".join(str(x) for x in reactants))
+            equations.append("- **واکنش‌دهنده‌ها:** " + "؛ ".join(_describe_species(x) for x in reactants))
         if products:
-            equations.append("- **فرآورده‌ها:** " + "، ".join(str(x) for x in products))
+            equations.append("- **فرآورده‌ها:** " + "؛ ".join(_describe_species(x) for x in products))
         if equations:
             lines += ["## معادله واکنش", ""] + equations + [""]
         assumptions = parsed.get("assumptions") or []
@@ -567,7 +593,7 @@ class Engine:
             "source": "PubChem PUG REST JSON",
         }
 
-    def _ai_ask(self, params):
+    def _ai_prepare(self, params):
         params = params or {}
         question = str(params.get("question") or "")
         tools = self.controller.simulation.agent_snapshot(question)
@@ -591,7 +617,68 @@ class Engine:
         pubchem_context = self._pubchem_context(question, params)
         if pubchem_context:
             tools["pubchem_json"] = pubchem_context
-        result = self.controller.ask_ai(question, {"agent_tools": tools})
+        return question, tools
+
+    def _ai_actions(self, tools, context):
+        """Deterministic app actions the UI can offer as one-click cards."""
+        actions = []
+        pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
+        if isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid"):
+            name = pubchem_ctx.get("title") or pubchem_ctx.get("formula") or f"CID {pubchem_ctx['cid']}"
+            actions.append({
+                "type": "add_material",
+                "name": name,
+                "formula": pubchem_ctx.get("formula"),
+                "cid": pubchem_ctx["cid"],
+                "molar_mass": pubchem_ctx.get("molar_mass"),
+                "smiles": pubchem_ctx.get("canonical_smiles"),
+                "category": "pubchem",
+                "source": "pubchem-json",
+            })
+            actions.append({
+                "type": "open_molecule",
+                "cid": pubchem_ctx["cid"],
+                "formula": pubchem_ctx.get("formula"),
+                "name": name,
+            })
+        acid_name = context.get("acid_name")
+        base_name = context.get("base_name")
+        if acid_name and base_name:
+            actions.append({
+                "type": "setup_experiment",
+                "acid": {
+                    "name": acid_name,
+                    "concentration": context.get("acid_concentration"),
+                    "volume_ml": context.get("acid_volume_ml"),
+                },
+                "base": {
+                    "name": base_name,
+                    "concentration": context.get("base_concentration"),
+                },
+                "indicator": context.get("indicator") or "universal",
+            })
+        prediction = tools.get("prediction") if isinstance(tools, dict) else None
+        if prediction:
+            try:
+                curve = _curve_dict(self.controller)
+                vols = curve.get("volumes") or []
+                phs = curve.get("ph") or []
+                step = max(1, len(vols) // 48) if vols else 1
+                points = [[vols[i], phs[i]] for i in range(0, min(len(vols), len(phs)), step)]
+                if points:
+                    actions.append({
+                        "type": "chart",
+                        "title": "منحنی تیتراسیون (محاسبه موتور)",
+                        "x_label": "حجم افزوده (mL)",
+                        "y_label": "pH",
+                        "points": points,
+                        "equivalence_ml": curve.get("equivalence_ml"),
+                    })
+            except Exception:  # noqa: BLE001 - chart is optional garnish
+                pass
+        return actions
+
+    def _ai_finalize(self, result, tools):
         if not isinstance(result, dict):
             result = {"ok": False, "error": "invalid assistant result", "parsed": None,
                       "internal_computation": {}, "raw_text": str(result)}
@@ -603,67 +690,133 @@ class Engine:
         internal = result.get("internal_computation") or {}
         context = self.controller.experiment_context()
         context_text = context_summary(context)
-        if not result.get("ok") and result.get("error"):
-            markdown_lines = [f"**خطا:** {result.get('error')}"]
+        raw_error = result.get("error")
+        rate_limited = isinstance(raw_error, str) and raw_error.startswith("RATE_LIMITED")
+        error_code = "RATE_LIMITED" if rate_limited else None
+
+        def _ph_section():
             if internal.get("ph") is not None:
-                markdown_lines += [
-                    "",
-                    "## نتیجه محاسبات",
-                    "",
-                    f"- pH محاسبه‌شده توسط **موتور شیمی**: **{float(internal['ph']):.3f}**",
-                ]
-            markdown = "\n".join(markdown_lines)
+                return (
+                    "\n\n## نتیجه محاسبات\n\n"
+                    f"- pH محاسبه‌شده توسط **موتور شیمی**: **{float(internal['ph']):.3f}**"
+                )
+            return ""
+
+        model_markdown = ""
+        if isinstance(result.get("raw_text"), str) and result.get("raw_text").strip():
+            model_markdown, _model_actions = extract_scl_actions(result["raw_text"])
+        if not result.get("ok") and raw_error:
+            if rate_limited:
+                markdown = (
+                    "## سقف پیام‌های دستیار مهمان\n\n"
+                    "دستیار مهمان به سقف پیام در ساعت رسیده است. سشن گفتگو به‌صورت خودکار ریست شد، "
+                    "اما **حافظه گفتگو حفظ شده** و تاریخچه کامل دوباره برای دستیار ارسال می‌شود.\n\n"
+                    "چند دقیقه دیگر دوباره تلاش کنید یا از دکمه «تلاش دوباره» زیر پیام استفاده کنید."
+                )
+            else:
+                detail = str(raw_error).removeprefix("provider failure: ")
+                markdown = f"**خطا در ارتباط با دستیار:** {detail}"
+            markdown += _ph_section()
+        elif isinstance(parsed, dict) and parsed.get("explanation_fa"):
+            markdown = result_to_markdown(parsed, internal, context_text)
+        elif model_markdown:
+            markdown = model_markdown
+            if internal.get("ph") is not None and "نتیجه محاسبات" not in markdown:
+                markdown += _ph_section()
         else:
             markdown = result_to_markdown(parsed, internal, context_text)
-        prediction = tools.get("prediction") if isinstance(tools, dict) else None
-        if prediction:
-            markdown += (
-                "\n\n## پیش‌بینی موتور علمی\n\n"
-                f"- حجم افزوده فعلی: **{float(prediction['volume_before_ml']):.3f} mL**\n"
-                f"- تغییر درخواستی: **{float(prediction['extra_ml']):+.3f} mL**\n"
-                f"- حجم پس از تغییر: **{float(prediction['volume_after_ml']):.3f} mL**\n"
-                f"- pH فعلی: **{float(prediction['ph_before']):.3f}**\n"
-                f"- pH پیش‌بینی‌شده: **{float(prediction['ph_after']):.3f}**\n"
-                f"- نقطه هم‌ارزی: **{float(prediction['equivalence_ml']):.3f} mL**"
-            )
-        max_slope = tools.get("max_slope") if isinstance(tools, dict) else None
-        if max_slope and max_slope.get("slope") is not None:
-            markdown += (
-                "\n\n## تحلیل منحنی\n\n"
-                f"- بیشینه شیب منحنی در حجم **{float(max_slope['volume_ml']):.3f} mL** رخ می‌دهد"
-                + (f" (pH {float(max_slope['ph']):.3f})" if max_slope.get("ph") is not None else "")
-                + f" و مقدار آن **{float(max_slope['slope']):.3f} pH/mL** است."
-            )
-        pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
-        if isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid"):
-            lines = [f"- CID: **{pubchem_ctx['cid']}**"]
-            if pubchem_ctx.get("formula"):
-                lines.append(f"- فرمول: **{pubchem_ctx['formula']}**")
-            if pubchem_ctx.get("molar_mass") is not None:
-                lines.append(f"- جرم مولی: **{float(pubchem_ctx['molar_mass']):.3f} g/mol**")
-            if pubchem_ctx.get("tpsa") is not None or pubchem_ctx.get("xlogp") is not None:
-                lines.append(f"- TPSA: **{pubchem_ctx.get('tpsa')} Å²** · XLogP: **{pubchem_ctx.get('xlogp')}**")
-            if pubchem_ctx.get("h_bond_donors") is not None:
-                lines.append(f"- دهنده/گیرنده پیوند H: **{pubchem_ctx.get('h_bond_donors')} / {pubchem_ctx.get('h_bond_acceptors')}**")
-            if pubchem_ctx.get("exact_mass") is not None:
-                lines.append(f"- جرم دقیق: **{float(pubchem_ctx['exact_mass']):.4f} Da**")
-            if pubchem_ctx.get("canonical_smiles"):
-                lines.append(f"- SMILES: `{pubchem_ctx['canonical_smiles']}`")
-            if pubchem_ctx.get("iupac_name"):
-                lines.append(f"- نام IUPAC: {pubchem_ctx['iupac_name']}")
-            markdown += "\n\n## داده PubChem (REST JSON)\n\n" + "\n".join(lines)
+
+        if not rate_limited:
+            prediction = tools.get("prediction") if isinstance(tools, dict) else None
+            if prediction:
+                markdown += (
+                    "\n\n## پیش‌بینی موتور علمی\n\n"
+                    f"- حجم افزوده فعلی: **{float(prediction['volume_before_ml']):.3f} mL**\n"
+                    f"- تغییر درخواستی: **{float(prediction['extra_ml']):+.3f} mL**\n"
+                    f"- حجم پس از تغییر: **{float(prediction['volume_after_ml']):.3f} mL**\n"
+                    f"- pH فعلی: **{float(prediction['ph_before']):.3f}**\n"
+                    f"- pH پیش‌بینی‌شده: **{float(prediction['ph_after']):.3f}**\n"
+                    f"- نقطه هم‌ارزی: **{float(prediction['equivalence_ml']):.3f} mL**"
+                )
+            max_slope = tools.get("max_slope") if isinstance(tools, dict) else None
+            if max_slope and max_slope.get("slope") is not None:
+                markdown += (
+                    "\n\n## تحلیل منحنی\n\n"
+                    f"- بیشینه شیب منحنی در حجم **{float(max_slope['volume_ml']):.3f} mL** رخ می‌دهد"
+                    + (f" (pH {float(max_slope['ph']):.3f})" if max_slope.get("ph") is not None else "")
+                    + f" و مقدار آن **{float(max_slope['slope']):.3f} pH/mL** است."
+                )
+            pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
+            if isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid"):
+                lines = [f"- CID: **{pubchem_ctx['cid']}**"]
+                if pubchem_ctx.get("formula"):
+                    lines.append(f"- فرمول: **{pubchem_ctx['formula']}**")
+                if pubchem_ctx.get("molar_mass") is not None:
+                    lines.append(f"- جرم مولی: **{float(pubchem_ctx['molar_mass']):.3f} g/mol**")
+                if pubchem_ctx.get("tpsa") is not None or pubchem_ctx.get("xlogp") is not None:
+                    lines.append(f"- TPSA: **{pubchem_ctx.get('tpsa')} Å²** · XLogP: **{pubchem_ctx.get('xlogp')}**")
+                if pubchem_ctx.get("h_bond_donors") is not None:
+                    lines.append(f"- دهنده/گیرنده پیوند H: **{pubchem_ctx.get('h_bond_donors')} / {pubchem_ctx.get('h_bond_acceptors')}**")
+                if pubchem_ctx.get("exact_mass") is not None:
+                    lines.append(f"- جرم دقیق: **{float(pubchem_ctx['exact_mass']):.4f} Da**")
+                if pubchem_ctx.get("canonical_smiles"):
+                    lines.append(f"- SMILES: `{pubchem_ctx['canonical_smiles']}`")
+                if pubchem_ctx.get("iupac_name"):
+                    lines.append(f"- نام IUPAC: {pubchem_ctx['iupac_name']}")
+                markdown += "\n\n## داده PubChem (REST JSON)\n\n" + "\n".join(lines)
+
+        actions = []
+        seen = set()
+        candidates = list(result.get("actions") or []) + self._ai_actions(tools, context)
+        for action in candidates:
+            if not isinstance(action, dict) or not action.get("type"):
+                continue
+            key = json.dumps(action, sort_keys=True, ensure_ascii=False)
+            if key in seen:
+                continue
+            seen.add(key)
+            actions.append(action)
+        if actions and not rate_limited:
+            markdown += "\n\n```scl-actions\n" + json.dumps(actions, ensure_ascii=False) + "\n```"
+
         return {
             "ok": bool(result.get("ok")),
-            "error": result.get("error"),
+            "error": error_code or result.get("error"),
+            "error_code": error_code,
+            "guest_reset": bool(result.get("guest_reset")),
             "parsed": parsed,
             "internal_computation": internal,
             "raw_text": result.get("raw_text") or "",
             "validation": result.get("validation") or {},
             "markdown": markdown,
+            "actions": actions,
             "context_summary": context_text,
             "session_id": result.get("session_id") or self.controller.session_id,
             "agent_tools": tools,
         }
+
+    def _ai_ask(self, params):
+        question, tools = self._ai_prepare(params)
+        if params and params.get("stream"):
+            # serve() normally routes streaming here itself; keep a correct
+            # non-streamed answer for direct in-process callers.
+            params = {k: v for k, v in params.items() if k not in ("stream", "stream_id")}
+        result = self.controller.ask_ai(question, {"agent_tools": tools})
+        return self._ai_finalize(result, tools)
+
+    def ai_stream(self, params):
+        """Yield ("delta", text) live; finish with ("final", result_dict)."""
+        question, tools = self._ai_prepare(params)
+        gen = self.controller.ask_ai_stream(question, {"agent_tools": tools})
+        result = None
+        while True:
+            try:
+                chunk = next(gen)
+            except StopIteration as stop:
+                result = stop.value
+                break
+            yield ("delta", chunk)
+        yield ("final", self._ai_finalize(result, tools))
 
     def _ai_new_session(self, params):
         session_id = self.controller.new_chat_session()
@@ -953,6 +1106,10 @@ class Engine:
 def serve(engine: Engine, instream=None, outstream=None):
     instream = instream or sys.stdin
     outstream = outstream or sys.stdout
+    if instream is None:
+        instream = open(os.devnull, "r", encoding="utf-8")
+    if outstream is None:
+        outstream = open(os.devnull, "w", encoding="utf-8")
     # The JSON-lines protocol is UTF-8, but on Windows a piped stdio defaults
     # to cp1252: writing a Persian response then kills the engine with
     # UnicodeEncodeError mid-stream. Force UTF-8 on both ends.
@@ -969,8 +1126,23 @@ def serve(engine: Engine, instream=None, outstream=None):
         try:
             request = json.loads(line)
             request_id = request.get("id")
-            result = engine.handle(str(request.get("method") or ""), request.get("params") or {})
-            response = {"id": request_id, "ok": True, "result": result}
+            method = str(request.get("method") or "")
+            params = request.get("params") or {}
+            if method == "ai.ask" and params.get("stream"):
+                sid = params.get("stream_id")
+                final_result = None
+                for kind, payload in engine.ai_stream(params):
+                    if kind == "delta":
+                        outstream.write(json.dumps(
+                            {"id": request_id, "stream": True, "sid": sid, "delta": payload},
+                            ensure_ascii=False) + "\n")
+                        outstream.flush()
+                    else:
+                        final_result = payload
+                response = {"id": request_id, "ok": True, "result": final_result}
+            else:
+                result = engine.handle(method, params)
+                response = {"id": request_id, "ok": True, "result": result}
         except Exception as exc:  # noqa: BLE001 - report real errors to the UI
             response = {"id": request_id, "ok": False, "error": str(exc)}
         outstream.write(json.dumps(response, ensure_ascii=False) + "\n")

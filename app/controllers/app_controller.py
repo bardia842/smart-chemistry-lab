@@ -155,6 +155,23 @@ class AppController:
         self.last_ai_result = result
         return result
 
+    def ask_ai_stream(self, question: str, extra_context: dict = None):
+        """Yield answer deltas live; return the same dict ask_ai would produce."""
+        context = self.experiment_context()
+        if extra_context:
+            context.update(extra_context)
+        gen = self.assistant.stream_ask(question, context, session_id=self.session_id)
+        result = None
+        while True:
+            try:
+                chunk = next(gen)
+            except StopIteration as stop:
+                result = stop.value
+                break
+            yield chunk
+        self.last_ai_result = result
+        return result
+
     def build_report_markdown(self, ai_summary=None):
         generator = ReportGenerator()
         return generator.build_markdown(

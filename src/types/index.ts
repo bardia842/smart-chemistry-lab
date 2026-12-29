@@ -170,6 +170,7 @@ export interface ChatMessage {
   content: string;
   time: string;
   error?: boolean;
+  errorCode?: string;
 }
 
 export interface Atom3D {

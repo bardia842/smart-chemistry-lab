@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 struct EngineProcess {
     child: Child,
@@ -12,6 +12,7 @@ struct EngineProcess {
     stdout: BufReader<ChildStdout>,
     next_id: u64,
     log_path: Option<PathBuf>,
+    app: AppHandle,
 }
 
 impl Drop for EngineProcess {
@@ -81,6 +82,11 @@ impl EngineManager {
             .stderr(stderr_target)
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: never flash a console
+        }
         let mut child = command.spawn().map_err(|err| format!("could not start Python engine: {err}"))?;
         let stdin = child.stdin.take().ok_or_else(|| "engine stdin unavailable".to_string())?;
         let stdout = child.stdout.take().ok_or_else(|| "engine stdout unavailable".to_string())?;
@@ -90,6 +96,7 @@ impl EngineManager {
             stdout: BufReader::new(stdout),
             next_id: 1,
             log_path,
+            app: self.app.clone(),
         })
     }
 
@@ -186,6 +193,16 @@ impl EngineProcess {
             let value: Value = serde_json::from_str(&response_line)
                 .map_err(|err| format!("invalid engine response: {err}"))?;
             if value.get("id").and_then(|item| item.as_u64()) != Some(id) {
+                continue;
+            }
+            if value.get("stream").and_then(|item| item.as_bool()).unwrap_or(false) {
+                let _ = self.app.emit(
+                    "engine-stream",
+                    json!({
+                        "sid": value.get("sid").cloned().unwrap_or(Value::Null),
+                        "delta": value.get("delta").cloned().unwrap_or(Value::Null),
+                    }),
+                );
                 continue;
             }
             if value.get("ok").and_then(|item| item.as_bool()).unwrap_or(false) {

@@ -1,6 +1,6 @@
 [package]
 name = "smart-chemistry-lab"
-version = "2.3.1"
+version = "2.4.0"
 description = "Smart Chemistry Lab desktop application"
 authors = ["bardia842"]
 edition = "2021"

@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p src-tauri/binaries build/engine-dist
-          pyinstaller --noconfirm --clean --onefile --name chemistry-engine --distpath build/engine-dist --workpath build/pyinstaller --specpath build --paths . --collect-submodules modules --hidden-import openpyxl engine/engine_main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name chemistry-engine --distpath build/engine-dist --workpath build/pyinstaller --specpath build --paths . --collect-submodules modules --hidden-import openpyxl engine/engine_main.py
           cp build/engine-dist/chemistry-engine.exe src-tauri/binaries/chemistry-engine-x86_64-pc-windows-msvc.exe
           src-tauri/binaries/chemistry-engine-x86_64-pc-windows-msvc.exe --smoke --db build/smoke-sidecar.db
           python scripts/engine_smoke.py src-tauri/binaries/chemistry-engine-x86_64-pc-windows-msvc.exe

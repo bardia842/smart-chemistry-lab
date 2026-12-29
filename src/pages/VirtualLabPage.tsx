@@ -103,6 +103,45 @@ export function VirtualLabPage() {
         setTemperature(labData.state.temperature_c);
         setStirrerOn(labData.state.stirrer_on);
         setHotplateOn(labData.state.hotplate_on);
+        try {
+          const rawPreset = window.localStorage.getItem("scl-lab-preset");
+          if (rawPreset) {
+            window.localStorage.removeItem("scl-lab-preset");
+            const preset = JSON.parse(rawPreset) as {
+              acidId?: number | null;
+              baseId?: number | null;
+              acidConc?: number;
+              acidVol?: number;
+              baseConc?: number;
+              indicator?: string;
+            };
+            const pAcid = materialsData.materials.find((m) => m.id === preset.acidId) ?? matchedAcid;
+            const pBase = materialsData.materials.find((m) => m.id === preset.baseId) ?? matchedBase;
+            if (pAcid && pBase) {
+              const aConc = preset.acidConc ?? 0.1;
+              const aVol = preset.acidVol ?? 25;
+              const bConc = preset.baseConc ?? 0.1;
+              const ind = preset.indicator ?? labData.state.indicator;
+              setAcidId(pAcid.id);
+              setBaseId(pBase.id);
+              setAcidConc(aConc);
+              setAcidVol(aVol);
+              setBaseConc(bConc);
+              setIndicator(ind);
+              const resetData = await engineCall<LabResult>("lab.reset", {
+                acid: acidSpec(pAcid, aConc, aVol),
+                base: baseSpec(pBase, bConc),
+                indicator: ind,
+              });
+              if (!cancelled) {
+                setResult(resetData);
+                pushToast(t("آزمایش از دستیار اعمال شد", "Experiment applied from assistant"), `${pAcid.name} · ${pBase.name}`);
+              }
+            }
+          }
+        } catch {
+          /* malformed preset ignored */
+        }
       } catch (err) {
         pushToast(t("خطا در بارگذاری آزمایشگاه", "Lab load failed"), err instanceof Error ? err.message : String(err), "error");
       } finally {

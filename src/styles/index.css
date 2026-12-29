@@ -2596,3 +2596,125 @@ form.row,
 .row .select {
   min-height: 42px;
 }
+
+/* ===================== v2.4.0 assistant: streaming + actions + scroll fix =====================
+   The assistant page never scrolls as a page; only the message list and the
+   session list scroll internally, composer stays pinned at the bottom. */
+.page-scroll:has(.chat-layout) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.page-scroll:has(.chat-layout) > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.page-stack:has(.chat-layout) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.page-stack:has(.chat-layout) .chat-layout {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.page-stack:has(.chat-layout) .chat-panel {
+  min-height: 0;
+}
+.page-stack:has(.chat-layout) .chat-messages {
+  min-height: 0;
+}
+.page-stack:has(.chat-layout) .chat-claude-sidebar {
+  min-height: 0;
+}
+.page-stack:has(.chat-layout) .chat-session-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.chat-input-bar {
+  flex: none;
+}
+.stream-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  margin-inline-start: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  vertical-align: -2px;
+  animation: scl-blink 0.85s steps(1) infinite;
+}
+@keyframes scl-blink {
+  50% { opacity: 0; }
+}
+.chat-send-claude.stop {
+  background: var(--danger);
+  color: #fff;
+}
+.scl-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.scl-action-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+}
+.scl-action-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-strong);
+}
+.scl-action-body {
+  flex: 1;
+  min-width: 0;
+}
+.scl-action-title {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.scl-action-desc {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.scl-action-chart-card {
+  padding: 12px 14px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+}
+.scl-action-chart-card .scl-action-title {
+  margin-bottom: 4px;
+}
+.scl-action-chart {
+  height: 190px;
+  width: 100%;
+}
+.rate-limit-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
+  font-size: 12.5px;
+}

@@ -285,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.3.1", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.4.0", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -560,7 +560,7 @@ class LocalEngine {
 
 const localEngine = new LocalEngine();
 
-export async function engineCall<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+function withAiParams(method: string, params: Record<string, unknown>): Record<string, unknown> {
   if (method === "ai.ask" && !params.active_page) params = { ...params, active_page: "assistant" };
   if (method === "ai.ask" && !params.active_molecule) {
     try {
@@ -570,6 +570,96 @@ export async function engineCall<T = unknown>(method: string, params: Record<str
       /* localStorage unavailable */
     }
   }
+  return params;
+}
+
+async function appendLocalAiExtras(method: string, params: Record<string, unknown>, result: unknown): Promise<void> {
+  if (method !== "ai.ask") return;
+  const activeMolecule = (params as { active_molecule?: { cid?: number | null; formula?: string; title?: string } }).active_molecule;
+  const questionText = String((params as { question?: unknown }).question ?? "");
+  const cidInQuestion = questionText.match(/CID\s*[-#:]?\s*(\d{1,7})/i)?.[1];
+  const pubchemCid = activeMolecule?.cid ?? (cidInQuestion ? Number(cidInQuestion) : null);
+  const target = result as unknown as { markdown?: string; actions?: unknown };
+  let props: Awaited<ReturnType<typeof fetchPubChemProperties>> = null;
+  if (pubchemCid && typeof target.markdown === "string" && !target.markdown.includes("داده PubChem")) {
+    try {
+      props = await fetchPubChemProperties(Number(pubchemCid));
+      if (props) {
+        const lines = [`- CID: **${props.cid}**`];
+        if (props.formula) lines.push(`- فرمول: **${props.formula}**`);
+        if (props.molarMass !== null) lines.push(`- جرم مولی: **${props.molarMass.toFixed(3)} g/mol**`);
+        if (props.tpsa !== null || props.xlogp !== null) lines.push(`- TPSA: **${props.tpsa} Å²** · XLogP: **${props.xlogp}**`);
+        if (props.hbd !== null) lines.push(`- دهنده/گیرنده پیوند H: **${props.hbd} / ${props.hba}**`);
+        if (props.iupac) lines.push(`- نام IUPAC: ${props.iupac}`);
+        target.markdown += `\n\n## داده PubChem (REST JSON)\n\n${lines.join("\n")}`;
+      }
+    } catch {
+      /* PubChem unavailable in browser mode */
+    }
+  }
+  if (typeof target.markdown !== "string" || target.markdown.includes("scl-actions")) return;
+  const loose = (props ?? {}) as unknown as Record<string, unknown>;
+  const propsTitle = typeof loose.title === "string" ? loose.title : undefined;
+  const propsSmiles =
+    typeof loose.smiles === "string" ? loose.smiles
+    : typeof loose.canonicalSmiles === "string" ? loose.canonicalSmiles
+    : undefined;
+  const actions: Record<string, unknown>[] = [];
+  if (pubchemCid) {
+    actions.push({
+      type: "open_molecule",
+      cid: Number(pubchemCid),
+      formula: props?.formula ?? activeMolecule?.formula ?? null,
+      name: propsTitle ?? activeMolecule?.title ?? null,
+    });
+    if (props) {
+      actions.push({
+        type: "add_material",
+        name: propsTitle || props.formula || `CID ${props.cid}`,
+        formula: props.formula,
+        cid: props.cid,
+        molar_mass: props.molarMass,
+        smiles: propsSmiles ?? null,
+        category: "pubchem",
+        source: "pubchem-json",
+      });
+    }
+  }
+  try {
+    const ctx = localEngine.context();
+    if (ctx.acid_name && ctx.base_name) {
+      actions.push({
+        type: "setup_experiment",
+        acid: { name: ctx.acid_name, concentration: ctx.acid_concentration, volume_ml: ctx.acid_volume_ml },
+        base: { name: ctx.base_name, concentration: ctx.base_concentration },
+        indicator: ctx.indicator,
+      });
+    }
+    const curve = localEngine.curve();
+    const step = Math.max(1, Math.floor(curve.volumes.length / 48));
+    const points: [number, number][] = [];
+    for (let i = 0; i < curve.volumes.length; i += step) points.push([curve.volumes[i], curve.ph[i]]);
+    if (points.length > 1) {
+      actions.push({
+        type: "chart",
+        title: "منحنی تیتراسیون (محاسبه موتور)",
+        x_label: "حجم افزوده (mL)",
+        y_label: "pH",
+        points,
+        equivalence_ml: curve.equivalence_ml,
+      });
+    }
+  } catch {
+    /* local curve unavailable */
+  }
+  if (actions.length) {
+    target.markdown += `\n\n\`\`\`scl-actions\n${JSON.stringify(actions)}\n\`\`\``;
+    target.actions = actions;
+  }
+}
+
+export async function engineCall<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  params = withAiParams(method, params);
   let localResult: T;
   if (isTauriRuntime()) {
     try {
@@ -584,30 +674,59 @@ export async function engineCall<T = unknown>(method: string, params: Record<str
   } else {
     localResult = (await localEngine.call(method, params)) as T;
   }
-  if (method === "ai.ask") {
-    const activeMolecule = (params as { active_molecule?: { cid?: number | null } }).active_molecule;
-    const questionText = String((params as { question?: unknown }).question ?? "");
-    const cidInQuestion = questionText.match(/CID\s*[-#:]?\s*(\d{1,7})/i)?.[1];
-    const pubchemCid = activeMolecule?.cid ?? (cidInQuestion ? Number(cidInQuestion) : null);
-    const target = localResult as unknown as { markdown?: string };
-    if (pubchemCid && typeof target.markdown === "string" && !target.markdown.includes("داده PubChem")) {
-      try {
-        const props = await fetchPubChemProperties(Number(pubchemCid));
-        if (props) {
-          const lines = [`- CID: **${props.cid}**`];
-          if (props.formula) lines.push(`- فرمول: **${props.formula}**`);
-          if (props.molarMass !== null) lines.push(`- جرم مولی: **${props.molarMass.toFixed(3)} g/mol**`);
-          if (props.tpsa !== null || props.xlogp !== null) lines.push(`- TPSA: **${props.tpsa} Å²** · XLogP: **${props.xlogp}**`);
-          if (props.hbd !== null) lines.push(`- دهنده/گیرنده پیوند H: **${props.hbd} / ${props.hba}**`);
-          if (props.iupac) lines.push(`- نام IUPAC: ${props.iupac}`);
-          target.markdown += `\n\n## داده PubChem (REST JSON)\n\n${lines.join("\n")}`;
-        }
-      } catch {
-        /* PubChem unavailable in browser mode */
+  await appendLocalAiExtras(method, params, localResult);
+  return localResult;
+}
+
+async function emitChunked(result: unknown, onDelta: (delta: string) => void): Promise<void> {
+  const asObj = result as { markdown?: string; raw_text?: string };
+  const text = asObj.markdown || asObj.raw_text || "";
+  if (!text) return;
+  const tokens = text.split(/(?<=[\s،؛])/);
+  for (let i = 0; i < tokens.length; i += 4) {
+    onDelta(tokens.slice(i, i + 4).join(""));
+    await new Promise((resolve) => window.setTimeout(resolve, 14));
+  }
+}
+
+export async function engineCallStream<T = unknown>(
+  method: string,
+  params: Record<string, unknown>,
+  onDelta: (delta: string) => void,
+): Promise<T> {
+  const merged = withAiParams(method, params);
+  if (isTauriRuntime()) {
+    const streamId = `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let emitted = false;
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<{ sid?: string; delta?: string }>("engine-stream", (event) => {
+      if (event.payload?.sid === streamId && event.payload.delta) {
+        emitted = true;
+        onDelta(event.payload.delta);
       }
+    });
+    try {
+      return (await invoke("engine_call", {
+        method,
+        params: { ...merged, stream: true, stream_id: streamId },
+      })) as T;
+    } catch (invokeError) {
+      try {
+        const local = (await localEngine.call(method, merged)) as T;
+        await appendLocalAiExtras(method, merged, local);
+        if (!emitted) await emitChunked(local, onDelta);
+        return local;
+      } catch {
+        throw invokeError;
+      }
+    } finally {
+      unlisten();
     }
   }
-  return localResult;
+  const local = (await localEngine.call(method, merged)) as T;
+  await appendLocalAiExtras(method, merged, local);
+  await emitChunked(local, onDelta);
+  return local;
 }
 
 export async function engineCallToPath<T = unknown>(

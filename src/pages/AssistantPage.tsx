@@ -1,14 +1,15 @@
-import { ArrowUp, Bot, Copy, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Trash2, User } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { ArrowUp, Atom, Bot, Check, Copy, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Square, TestTubes, Trash2, TrendingUp, User } from "lucide-react";
+import { Children, useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
+import * as echarts from "echarts";
 import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { Badge, Button, Textarea } from "../components/ui";
-import { engineCall } from "../services/engine";
+import { engineCall, engineCallStream } from "../services/engine";
 import { useApp } from "../store/app-store";
-import type { ChatMessage, LabState } from "../types";
+import type { ChatMessage, LabState, MaterialRecord } from "../types";
 import { formatNumber, nowTime } from "../utils/format";
 
 interface ChatSession {
@@ -39,6 +40,10 @@ function writeStorage(key: string, value: unknown): void {
 }
 
 function MarkdownPre({ children, ...props }: ComponentPropsWithoutRef<"pre">) {
+  const onlyChild = Children.toArray(children)[0] as ReactElement<{ className?: string }> | undefined;
+  if (onlyChild && typeof onlyChild === "object" && String(onlyChild.props?.className ?? "").includes("language-scl-actions")) {
+    return <>{children}</>;
+  }
   const ref = useRef<HTMLPreElement | null>(null);
   const { t } = useApp();
   const copy = async (): Promise<void> => {
@@ -67,7 +72,177 @@ function MarkdownPre({ children, ...props }: ComponentPropsWithoutRef<"pre">) {
   );
 }
 
-function MarkdownContent({ content }: { content: string }) {
+interface SclAction {
+  type: string;
+  [key: string]: unknown;
+}
+
+async function findOrCreateMaterial(spec: { name?: unknown; formula?: unknown }, isAcid: boolean): Promise<number | null> {
+  const name = typeof spec.name === "string" ? spec.name.trim() : "";
+  const formula = typeof spec.formula === "string" ? spec.formula.trim() : "";
+  const list = (await engineCall<{ materials: MaterialRecord[] }>("materials.list")).materials;
+  const found =
+    list.find((m) => name && m.name.trim().toLowerCase() === name.toLowerCase()) ??
+    list.find((m) => formula && (m.formula || "").trim().toLowerCase() === formula.toLowerCase());
+  if (found) return found.id;
+  await engineCall("materials.importRows", {
+    rows: [{ name: name || (isAcid ? "Acid" : "Base"), formula, category: "other", source: "ai-assistant", is_acid: isAcid, is_base: !isAcid }],
+  });
+  const relist = (await engineCall<{ materials: MaterialRecord[] }>("materials.list")).materials;
+  return relist.find((m) => name && m.name.trim().toLowerCase() === name.toLowerCase())?.id ?? null;
+}
+
+function ActionChart({ action }: { action: SclAction }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const { resolvedTheme } = useApp();
+  useEffect(() => {
+    if (!ref.current) return;
+    const chart = echarts.init(ref.current, resolvedTheme === "dark" ? "dark" : undefined);
+    const points = (Array.isArray(action.points) ? action.points : []) as [number, number][];
+    const eq = typeof action.equivalence_ml === "number" ? action.equivalence_ml : null;
+    chart.setOption({
+      tooltip: { trigger: "axis" },
+      grid: { left: 46, right: 16, top: 22, bottom: 30 },
+      xAxis: { type: "value", name: String(action.x_label || ""), nameLocation: "middle", nameGap: 24 },
+      yAxis: { type: "value", name: String(action.y_label || "pH") },
+      series: [
+        {
+          type: "line",
+          data: points,
+          showSymbol: false,
+          smooth: 0.15,
+          lineStyle: { width: 2.5, color: "#2dd4bf" },
+          itemStyle: { color: "#2dd4bf" },
+          ...(eq !== null
+            ? { markLine: { silent: true, data: [{ xAxis: eq }], lineStyle: { color: "#f59e0b", type: "dashed" as const }, label: { formatter: "هم‌ارزی" } } }
+            : {}),
+        },
+      ],
+    });
+    const onResize = () => chart.resize();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      chart.dispose();
+    };
+  }, [action, resolvedTheme]);
+  return <div className="scl-action-chart" ref={ref} />;
+}
+
+function SclActionCard({ action, onAction }: { action: SclAction; onAction: (a: SclAction) => Promise<boolean> }) {
+  const { t } = useApp();
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  if (action.type === "chart") {
+    return (
+      <div className="scl-action-chart-card">
+        <div className="scl-action-title row" style={{ gap: 8 }}>
+          <TrendingUp size={16} /> {String(action.title || t("نمودار", "Chart"))}
+        </div>
+        <ActionChart action={action} />
+      </div>
+    );
+  }
+  const acidName = String(((action.acid ?? {}) as { name?: unknown }).name ?? "");
+  const baseName = String(((action.base ?? {}) as { name?: unknown }).name ?? "");
+  const meta: Record<string, { icon: ReactNode; title: string; desc: string; button: string }> = {
+    add_material: {
+      icon: <TestTubes size={18} />,
+      title: String(action.name || t("ماده جدید", "New material")),
+      desc: [typeof action.formula === "string" ? action.formula : "", typeof action.cid === "number" ? `PubChem CID ${action.cid}` : ""].filter(Boolean).join(" · "),
+      button: t("افزودن به مواد ذخیره‌شده", "Add to saved chemicals"),
+    },
+    setup_experiment: {
+      icon: <FlaskConical size={18} />,
+      title: t("آزمایش آماده اعمال", "Experiment ready to apply"),
+      desc: [acidName, baseName].filter(Boolean).join(" + "),
+      button: t("اعمال در آزمایشگاه مجازی", "Apply in virtual lab"),
+    },
+    open_molecule: {
+      icon: <Atom size={18} />,
+      title: String(action.name || action.formula || t("مولکول", "Molecule")),
+      desc: typeof action.cid === "number" ? `PubChem CID ${action.cid}` : "",
+      button: t("نمایش در نمایشگر مولکولی", "Show in molecule viewer"),
+    },
+  };
+  const item = meta[action.type];
+  if (!item) return null;
+  const run = async (): Promise<void> => {
+    setState("busy");
+    const ok = await onAction(action);
+    setState(ok ? "done" : "error");
+  };
+  return (
+    <div className="scl-action-card">
+      <div className="scl-action-icon">{item.icon}</div>
+      <div className="scl-action-body">
+        <div className="scl-action-title">{item.title}</div>
+        {item.desc ? <div className="scl-action-desc">{item.desc}</div> : null}
+      </div>
+      <Button variant={state === "done" ? "secondary" : "primary"} size="sm" disabled={state === "busy" || state === "done"} onClick={() => void run()}>
+        {state === "done" ? (
+          <>
+            <Check size={14} /> {t("انجام شد", "Done")}
+          </>
+        ) : (
+          item.button
+        )}
+      </Button>
+    </div>
+  );
+}
+
+function SclActions({ raw, onAction }: { raw: string; onAction: (a: SclAction) => Promise<boolean> }) {
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const list = (Array.isArray(parsed) ? parsed : [parsed]).filter(
+    (a): a is SclAction => Boolean(a) && typeof a === "object" && typeof (a as SclAction).type === "string",
+  );
+  if (!list.length) return null;
+  return (
+    <div className="scl-actions">
+      {list.map((action, index) => (
+        <SclActionCard key={`${action.type}-${index}`} action={action} onAction={onAction} />
+      ))}
+    </div>
+  );
+}
+
+function RateLimitNotice({ onRetryNow }: { onRetryNow: () => void }) {
+  const { t, lang } = useApp();
+  const [seconds, setSeconds] = useState(30);
+  const firedRef = useRef(false);
+  useEffect(() => {
+    if (seconds <= 0) {
+      if (!firedRef.current) {
+        firedRef.current = true;
+        onRetryNow();
+      }
+      return;
+    }
+    const id = window.setTimeout(() => setSeconds((s) => s - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [seconds, onRetryNow]);
+  return (
+    <div className="rate-limit-note">
+      <RefreshCw size={14} />
+      <span>
+        {lang === "fa"
+          ? `تلاش مجدد خودکار تا ${seconds} ثانیه دیگر (حافظه گفتگو حفظ شده است)`
+          : `Auto-retry in ${seconds}s (conversation memory is preserved)`}
+      </span>
+      <Button variant="secondary" size="sm" onClick={() => { firedRef.current = true; onRetryNow(); }}>
+        {t("همین حالا تلاش کن", "Retry now")}
+      </Button>
+    </div>
+  );
+}
+
+function MarkdownContent({ content, onAction }: { content: string; onAction?: (action: SclAction) => Promise<boolean> }) {
+  const handleAction = onAction ?? (async () => false);
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
@@ -75,6 +250,9 @@ function MarkdownContent({ content }: { content: string }) {
       components={{
         pre: MarkdownPre,
         code({ className, children, ...props }: ComponentPropsWithoutRef<"code"> & { children?: ReactNode }) {
+          if (className?.includes("language-scl-actions")) {
+            return <SclActions raw={String(children ?? "")} onAction={handleAction} />;
+          }
           const isBlock = Boolean(className) || String(children ?? "").includes("\n");
           if (isBlock) {
             return (
@@ -108,7 +286,7 @@ function MarkdownContent({ content }: { content: string }) {
 }
 
 export function AssistantPage() {
-  const { t, pushToast, lang } = useApp();
+  const { t, pushToast, lang, setPage } = useApp();
   const [sessions, setSessions] = useState<ChatSession[]>(() => readStorage<ChatSession[]>(SESSIONS_KEY, []));
   const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [messagesBySession, setMessagesBySession] = useState<Record<string, ChatMessage[]>>(() =>
@@ -122,6 +300,12 @@ export function AssistantPage() {
   const [renamingId, setRenamingId] = useState("");
   const [renameText, setRenameText] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveText, setLiveText] = useState("");
+  const targetRef = useRef("");
+  const shownRef = useRef(0);
+  const runRef = useRef(0);
+  const stickRef = useRef(true);
   const [labState, setLabState] = useState<LabState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -155,8 +339,26 @@ export function AssistantPage() {
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, thinking, activeSessionId]);
+
+  useEffect(() => {
+    if (!liveActive) return;
+    let raf = 0;
+    const tick = () => {
+      const target = targetRef.current;
+      if (shownRef.current < target.length) {
+        const step = Math.max(2, Math.ceil((target.length - shownRef.current) * 0.2));
+        shownRef.current = Math.min(target.length, shownRef.current + step);
+        setLiveText(target.slice(0, shownRef.current));
+        const el = scrollRef.current;
+        if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [liveActive]);
 
   const loadContext = useCallback(async () => {
     try {
@@ -184,7 +386,7 @@ export function AssistantPage() {
   const sendQuestion = useCallback(
     async (questionRaw: string) => {
       const question = questionRaw.trim();
-      if (!question || !activeSession || thinking) return;
+      if (!question || !activeSession || thinking || liveActive) return;
       const sessionId = activeSession.id;
       const userMessage: ChatMessage = {
         id: `m-${Date.now()}-u`,
@@ -200,11 +402,32 @@ export function AssistantPage() {
             : s,
         ),
       );
+      const runId = (runRef.current += 1);
+      targetRef.current = "";
+      shownRef.current = 0;
+      setLiveText("");
       setThinking(true);
+      setLiveActive(true);
+      stickRef.current = true;
+      let accumulated = "";
       try {
-        const data = await engineCall<{ markdown?: string; raw_text?: string; ok?: boolean; error?: string | null }>("ai.ask", {
-          question,
+        const data = await engineCallStream<{
+          markdown?: string;
+          raw_text?: string;
+          ok?: boolean;
+          error?: string | null;
+          error_code?: string | null;
+          guest_reset?: boolean;
+        }>("ai.ask", { question }, (delta) => {
+          if (runRef.current !== runId) return;
+          accumulated += delta;
+          targetRef.current = accumulated;
+          setThinking(false);
         });
+        if (runRef.current !== runId) return;
+        if (data.guest_reset) {
+          pushToast(t("سشن دستیار مهمان ریست شد؛ حافظه گفتگو حفظ شده است", "Guest assistant session was reset; conversation memory is preserved"));
+        }
         const content =
           data.markdown ||
           data.raw_text ||
@@ -215,8 +438,10 @@ export function AssistantPage() {
           content,
           time: nowTime(),
           error: data.ok === false,
+          errorCode: data.error_code || (typeof data.error === "string" && data.error.startsWith("RATE_LIMITED") ? "RATE_LIMITED" : undefined),
         });
       } catch (err) {
+        if (runRef.current !== runId) return;
         appendMessage(sessionId, {
           id: `m-${Date.now()}-e`,
           role: "assistant",
@@ -225,11 +450,101 @@ export function AssistantPage() {
           error: true,
         });
       } finally {
-        setThinking(false);
-        void loadContext();
+        if (runRef.current === runId) {
+          setThinking(false);
+          setLiveActive(false);
+          targetRef.current = "";
+          shownRef.current = 0;
+          setLiveText("");
+          void loadContext();
+        }
       }
     },
-    [activeSession, appendMessage, loadContext, thinking, t],
+    [activeSession, appendMessage, liveActive, loadContext, pushToast, thinking, t],
+  );
+
+  const stopStream = useCallback(() => {
+    runRef.current += 1;
+    const partial = targetRef.current.trim();
+    if (partial && activeSession) {
+      appendMessage(activeSession.id, {
+        id: `m-${Date.now()}-s`,
+        role: "assistant",
+        content: `${partial}\n\n_${t("تولید پاسخ توسط کاربر متوقف شد.", "Response stopped by user.")}_`,
+        time: nowTime(),
+      });
+    }
+    setThinking(false);
+    setLiveActive(false);
+    targetRef.current = "";
+    shownRef.current = 0;
+    setLiveText("");
+  }, [activeSession, appendMessage, t]);
+
+  const handleAction = useCallback(
+    async (action: SclAction): Promise<boolean> => {
+      try {
+        if (action.type === "add_material") {
+          const row: Record<string, unknown> = {
+            name: String(action.name || "ماده"),
+            formula: String(action.formula || ""),
+            category: String(action.category || "other"),
+            source: String(action.source || "ai-assistant"),
+            is_acid: Boolean(action.is_acid),
+            is_base: Boolean(action.is_base),
+          };
+          if (typeof action.smiles === "string" && action.smiles) row.smiles = action.smiles;
+          if (typeof action.molar_mass === "number") row.molar_mass = action.molar_mass;
+          await engineCall("materials.importRows", { rows: [row] });
+          pushToast(t("به مواد ذخیره‌شده اضافه شد", "Added to saved chemicals"));
+          return true;
+        }
+        if (action.type === "open_molecule") {
+          const cid = Number(action.cid);
+          if (!cid) return false;
+          window.localStorage.setItem(
+            "scl-active-molecule",
+            JSON.stringify({
+              cid,
+              title: typeof action.name === "string" ? action.name : "",
+              formula: typeof action.formula === "string" ? action.formula : "",
+              molar_mass: typeof action.molar_mass === "number" ? action.molar_mass : null,
+            }),
+          );
+          setPage("molecule");
+          return true;
+        }
+        if (action.type === "setup_experiment") {
+          const acid = (action.acid ?? {}) as { name?: unknown; formula?: unknown; concentration?: unknown; volume_ml?: unknown };
+          const base = (action.base ?? {}) as { name?: unknown; formula?: unknown; concentration?: unknown };
+          const acidId = await findOrCreateMaterial(acid, true);
+          const baseId = await findOrCreateMaterial(base, false);
+          if (acidId === null || baseId === null) {
+            pushToast(t("یافتن مواد آزمایش ناموفق بود", "Could not resolve experiment materials"), undefined, "error");
+            return false;
+          }
+          window.localStorage.setItem(
+            "scl-lab-preset",
+            JSON.stringify({
+              acidId,
+              baseId,
+              acidConc: typeof acid.concentration === "number" ? acid.concentration : 0.1,
+              acidVol: typeof acid.volume_ml === "number" ? acid.volume_ml : 25,
+              baseConc: typeof base.concentration === "number" ? base.concentration : 0.1,
+              indicator: typeof action.indicator === "string" ? action.indicator : "universal",
+            }),
+          );
+          setPage("lab");
+          return true;
+        }
+        if (action.type === "chart") return true;
+        return false;
+      } catch (err) {
+        pushToast(t("انجام اکشن ناموفق بود", "Action failed"), err instanceof Error ? err.message : String(err), "error");
+        return false;
+      }
+    },
+    [pushToast, setPage, t],
   );
 
   const retry = useCallback(
@@ -499,7 +814,14 @@ export function AssistantPage() {
             </Button>
           </div>
 
-          <div className="chat-messages" ref={scrollRef}>
+          <div
+            className="chat-messages"
+            ref={scrollRef}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+            }}
+          >
             {messages.length === 0 ? (
               <div className="chat-empty">
                 <div className="chat-greeting">{t("امروز چه آزمایشی انجام می‌دهیم؟", "What experiment are we running today?")}</div>
@@ -520,10 +842,13 @@ export function AssistantPage() {
                 <div key={message.id} className={`chat-row ${message.role}`}>
                   <div className="chat-bubble" style={message.error ? { borderColor: "var(--danger)" } : undefined}>
                     {message.role === "assistant" ? (
-                      <MarkdownContent content={message.content} />
+                      <MarkdownContent content={message.content} onAction={handleAction} />
                     ) : (
                       <div style={{ whiteSpace: "pre-wrap" }}>{message.content}</div>
                     )}
+                    {message.errorCode === "RATE_LIMITED" ? (
+                      <RateLimitNotice onRetryNow={() => retry(message.id)} />
+                    ) : null}
                     <div className="chat-time row" style={{ justifyContent: "space-between" }}>
                       <span className="row" style={{ gap: 6 }}>
                         {message.role === "user" ? <User size={13} /> : <Bot size={13} />}
@@ -548,17 +873,24 @@ export function AssistantPage() {
                 </div>
               ))
             )}
-            {thinking ? (
+            {liveActive ? (
               <div className="chat-row assistant">
-                <div className="chat-bubble">
-                  <span className="row" style={{ gap: 5 }}>
-                    <span className="typing-dot" />
-                    <span className="typing-dot" />
-                    <span className="typing-dot" />
-                    <span className="muted small" style={{ marginInlineStart: 8 }}>
-                      {t("در حال تهیه پاسخ...", "Preparing response...")}
+                <div className="chat-bubble streaming">
+                  {liveText.trim() ? (
+                    <>
+                      <MarkdownContent content={liveText.replace(/```scl-actions[\s\S]*$/, "")} onAction={handleAction} />
+                      <span className="stream-caret" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <span className="row" style={{ gap: 5 }}>
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                      <span className="muted small" style={{ marginInlineStart: 8 }}>
+                        {t("در حال تهیه پاسخ...", "Preparing response...")}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
               </div>
             ) : null}
@@ -606,7 +938,7 @@ export function AssistantPage() {
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
-                  if (!thinking && input.trim()) {
+                  if (!thinking && !liveActive && input.trim()) {
                     void sendQuestion(input);
                     setInput("");
                   }
@@ -616,15 +948,27 @@ export function AssistantPage() {
               rows={2}
               aria-label={t("متن پیام", "Message text")}
             />
-            <button
-              type="submit"
-              className="chat-send-claude"
-              disabled={thinking || !input.trim()}
-              aria-label={t("ارسال پیام", "Send message")}
-              title={t("ارسال", "Send")}
-            >
-              <ArrowUp size={17} />
-            </button>
+            {liveActive ? (
+              <button
+                type="button"
+                className="chat-send-claude stop"
+                onClick={stopStream}
+                aria-label={t("توقف تولید", "Stop generating")}
+                title={t("توقف", "Stop")}
+              >
+                <Square size={15} />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="chat-send-claude"
+                disabled={thinking || !input.trim()}
+                aria-label={t("ارسال پیام", "Send message")}
+                title={t("ارسال", "Send")}
+              >
+                <ArrowUp size={17} />
+              </button>
+            )}
           </form>
         </div>
       </div>

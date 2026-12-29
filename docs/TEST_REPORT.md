@@ -210,3 +210,61 @@ stdin/stdout to UTF-8, and `scripts/engine_smoke.py` pins UTF-8 IO end to end.
 Verified locally by forcing `PYTHONIOENCODING=cp1252` on the source engine:
 ping/dashboard/lab.reset/dashboard/ai.ask with Persian text all return ok,
 exit code 0. pytest still 39 passed.
+
+## 9) v2.4.0 — AI streaming, 429 reset-with-memory, app actions, scroll fix, hidden sidecar
+
+User report on installed v2.3.1 (assistant page): raw `provider failure: guest
+conversation HTTP 429` shown to the user; Python-dict reprs inside the rendered
+markdown; whole page scrolled instead of the chat; no live typing; no way for
+the assistant to *do* things in the app; a terminal window flashed whenever the
+engine (re)spawned.
+
+Fixes:
+- **429 reset with memory:** `RateLimitedError` is raised by the guest provider
+  on HTTP 429 (sentinel/conduit/conversation). `Assistant.ask`/`stream_ask`
+  drop the server-side guest conversation and retry once; the provider replays
+  the full locally stored history into the fresh conversation
+  (`_build_body` transcript injection), so context survives the reset. A
+  second 429 returns a structured `RATE_LIMITED` error; the UI shows a Persian
+  notice with a 30s auto-retry countdown (memory preserved) instead of the raw
+  provider text.
+- **Markdown on the app's own structure:** the system prompt now instructs the
+  model to answer in Persian Markdown using the app's sections (تحلیل علمی /
+  معادله واکنش / فرض‌ها / هشدارها), unicode sub/superscripts, tables — grounded
+  in engine `agent_tools` data, never inventing pH. JSON-contract answers still
+  work (legacy path), and `result_to_markdown` now formats reactant/product
+  dicts as readable Persian lines instead of Python reprs.
+- **Streaming (typed live):** the guest provider's SSE loop is now a real
+  delta generator (`_stream_conversation`); `complete()` consumes it.
+  `serve()` emits `{"stream":true,"sid","delta"}` lines for `ai.ask` with
+  `stream:true`; Rust forwards them as `engine-stream` events;
+  `engineCallStream` (Tauri events / browser chunked simulation) feeds a
+  smoothly-revealed live bubble with caret and a Stop button.
+- **App actions (`scl-actions`):** model- and engine-emitted actions render as
+  cards: add material (→ materials.importRows), apply experiment (→ lab preset
+  via `scl-lab-preset`, consumed by VirtualLabPage), open molecule (→
+  `scl-active-molecule` + navigate), and a chart card rendering a real ECharts
+  titration curve with equivalence markLine. Engine actions are deterministic
+  (PubChem substance, current lab setup, predicted curve) and merged/deduped
+  with model-emitted ones.
+- **Scroll containment:** the assistant page no longer scrolls as a page. The
+  framer-motion wrapper between `.page-scroll` and `.page-stack` broke the
+  percentage-height chain; the layout now forces definite heights via flex
+  (`:has(.chat-layout)` rules incl. `> *` for the motion wrapper). Only
+  `.chat-messages` and `.chat-session-list` scroll; composer pinned.
+  Verified: before fix composer sat at y=1644 (viewport 900); after fix
+  pageScrollTop=0, msgsScrollH=1323 > clientH=530, composerBottom=851.
+- **Hidden Python window:** PyInstaller builds with `--windowed` and the Rust
+  spawner sets `CREATE_NO_WINDOW`, so no terminal ever flashes on engine
+  (re)spawn.
+
+Verification: pytest 47 passed (8 new: markdown acceptance + actions
+extraction, 429 reset keeps history in retry messages, guest SSE deltas,
+stream_ask chunks + guest state, no dict-repr markdown, engine actions merge
+with single block, serve() stream lines then final response); `tsc --noEmit`
+clean; `npm run build` OK. Browser E2E (zero page errors): live caret +
+stop button mid-stream (`v234_01`), clean markdown sections incl. PubChem
+data (`v234_02`), lab preset applied with toast «آزمایش از دستیار اعمال شد»
+(`v234_03`), action cards + ECharts curve with equivalence markLine and
+contained scrolling (`v234_04`). Rust changes compile in the Windows CI;
+true token streaming uses the same SSE source the provider already consumed.

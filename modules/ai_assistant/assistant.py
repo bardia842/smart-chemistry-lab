@@ -1,8 +1,38 @@
 import json
+import re
 
 from .context_manager import ContextManager
-from .providers import get_provider
+from .providers import RateLimitedError, get_provider
 from ..virtual_lab.simulation import kw_at_temperature, solve_acid_base_ph
+
+_SCL_ACTIONS_RE = re.compile(r"```scl-actions\s*\n(.*?)```", re.DOTALL)
+
+
+def extract_scl_actions(text):
+    """Split a ```scl-actions JSON block out of model markdown.
+
+    Returns (cleaned_text, actions). Actions are dicts with a "type" key the
+    desktop UI turns into applyable cards (add material, set up experiment,
+    draw chart, open molecule)."""
+    if not text:
+        return text or "", []
+    actions = []
+
+    def _repl(match):
+        try:
+            data = json.loads(match.group(1).strip())
+        except (TypeError, ValueError):
+            return ""
+        if isinstance(data, dict):
+            data = [data]
+        if isinstance(data, list):
+            actions.extend(a for a in data if isinstance(a, dict) and a.get("type"))
+        return ""
+
+    cleaned = _SCL_ACTIONS_RE.sub(_repl, text)
+    tmp = cleaned.strip()
+    tmp = re.sub(r"\n{3,}", "\n\n", tmp)
+    return tmp, actions
 
 
 class Assistant:
@@ -10,6 +40,55 @@ class Assistant:
         self.provider = provider or get_provider()
         self.context_manager = context_manager or ContextManager(database_manager)
         self.db = database_manager
+
+    def _failure(self, session_id, experiment_context, exc, guest_reset=False):
+        return {
+            "session_id": session_id,
+            "ok": False,
+            "error": str(exc),
+            "raw_text": "",
+            "parsed": None,
+            "validation": {"ok": False, "errors": [str(exc)]},
+            "internal_computation": self._compute_internal(experiment_context),
+            "actions": [],
+            "guest_reset": guest_reset,
+        }
+
+    def _reset_guest(self, session_id):
+        """Drop the server-side guest conversation after a 429.
+
+        Local memory is untouched: build_messages replays the full DB history
+        and the provider injects that transcript into the fresh conversation,
+        so the assistant keeps context across the reset."""
+        self.context_manager.set_guest_state(session_id, None, None)
+        return {"conversation_id": None, "parent_id": None}
+
+    def _finish(self, session_id, experiment_context, full_text, guest_reset=False):
+        cleaned, actions = extract_scl_actions(full_text or "")
+        parsed = self._safe_parse(cleaned)
+        if isinstance(parsed, dict):
+            validation = self.validate(parsed)
+        elif cleaned.strip():
+            validation = {"ok": True, "errors": [], "format": "markdown"}
+        else:
+            validation = {"ok": False, "errors": ["empty response"]}
+        if self.db is not None:
+            self.context_manager.add_assistant_message(
+                session_id, full_text or "",
+                model=getattr(self.provider, "model", self.provider.name),
+                validated=validation["ok"],
+            )
+        return {
+            "session_id": session_id,
+            "ok": validation["ok"],
+            "error": None,
+            "raw_text": full_text or "",
+            "parsed": parsed,
+            "validation": validation,
+            "internal_computation": self._compute_internal(experiment_context),
+            "actions": actions,
+            "guest_reset": guest_reset,
+        }
 
     def ask(self, question: str, experiment_context: dict = None, session_id: str = None):
         if experiment_context is None:
@@ -22,6 +101,7 @@ class Assistant:
             self.context_manager.add_user_message(session_id, question)
         messages = self.context_manager.build_messages(experiment_context, question, session_id=session_id)
         guest = self.context_manager.get_guest_state(session_id)
+        guest_reset = False
         try:
             result = self.provider.complete(
                 messages,
@@ -29,65 +109,113 @@ class Assistant:
                 conversation_id=guest.get("conversation_id"),
                 parent_id=guest.get("parent_id"),
             )
-        except Exception as exc:
-            return {
-                "session_id": session_id,
-                "ok": False,
-                "error": f"provider failure: {exc}",
-                "raw_text": "",
-                "parsed": None,
-                "validation": {"ok": False, "errors": [str(exc)]},
-                "internal_computation": self._compute_internal(experiment_context),
-            }
+        except RateLimitedError as exc:
+            guest = self._reset_guest(session_id)
+            guest_reset = True
+            try:
+                result = self.provider.complete(
+                    messages, temperature=0.2,
+                    conversation_id=None, parent_id=None,
+                )
+            except RateLimitedError as exc2:
+                return self._failure(session_id, experiment_context, f"RATE_LIMITED: {exc2}", guest_reset=True)
+            except Exception as exc2:  # noqa: BLE001
+                return self._failure(session_id, experiment_context, exc2, guest_reset=True)
+        except Exception as exc:  # noqa: BLE001
+            return self._failure(session_id, experiment_context, exc)
         if isinstance(result, tuple):
             text, conv_id, parent_id = result
             self.context_manager.set_guest_state(session_id, conv_id, parent_id)
         else:
             text = result
-        parsed = self._safe_parse(text)
-        validation = self.validate(parsed)
-        if self.db is not None:
-            self.context_manager.add_assistant_message(
-                session_id, text, model=getattr(self.provider, "model", self.provider.name), validated=validation["ok"]
-            )
-        internal = self._compute_internal(experiment_context)
-        return {
-            "session_id": session_id,
-            "ok": validation["ok"],
-            "raw_text": text,
-            "parsed": parsed,
-            "validation": validation,
-            "internal_computation": internal,
-        }
+        return self._finish(session_id, experiment_context, text, guest_reset=guest_reset)
 
     def stream_ask(self, question: str, experiment_context: dict = None, session_id: str = None):
+        """Yield text deltas as the provider produces them.
+
+        Returns the same result dict as ask() (via StopIteration value)."""
         if experiment_context is None:
             experiment_context = {}
         if session_id is None:
-            session_id = self.context_manager.create_session()
+            session_id = self.context_manager.create_session(
+                experiment_context.get("project_name", "session")
+            )
         if self.db is not None:
             self.context_manager.add_user_message(session_id, question)
         messages = self.context_manager.build_messages(experiment_context, question, session_id=session_id)
         guest = self.context_manager.get_guest_state(session_id)
-        collected = []
-        for chunk in self.provider.stream(
-            messages,
-            temperature=0.2,
-            conversation_id=guest.get("conversation_id"),
-            parent_id=guest.get("parent_id"),
-        ):
-            collected.append(chunk)
-            yield chunk
-        full = "".join(collected)
-        if isinstance(full, tuple):
-            full, conv_id, parent_id = full
-            self.context_manager.set_guest_state(session_id, conv_id, parent_id)
-        parsed = self._safe_parse(full)
-        validation = self.validate(parsed)
-        if self.db is not None:
-            self.context_manager.add_assistant_message(
-                session_id, full, model=getattr(self.provider, "model", self.provider.name), validated=validation["ok"]
+        guest_reset = False
+        chunks = []
+        stream_ret = None
+        yielded = False
+        rate_limited_exc = None
+        for attempt in (0, 1):
+            try:
+                stream_fn = getattr(self.provider, "stream", None)
+                if not callable(stream_fn):
+                    raise NotImplementedError("provider has no stream")
+                gen = stream_fn(
+                    messages, temperature=0.2,
+                    conversation_id=guest.get("conversation_id"),
+                    parent_id=guest.get("parent_id"),
+                )
+                while True:
+                    try:
+                        chunk = next(gen)
+                    except StopIteration as stop:
+                        stream_ret = stop.value
+                        break
+                    yielded = True
+                    chunks.append(chunk)
+                    yield chunk
+                break
+            except NotImplementedError:
+                try:
+                    res = self.provider.complete(
+                        messages, temperature=0.2,
+                        conversation_id=guest.get("conversation_id"),
+                        parent_id=guest.get("parent_id"),
+                    )
+                except RateLimitedError as exc:
+                    if attempt == 0 and not yielded:
+                        guest = self._reset_guest(session_id)
+                        guest_reset = True
+                        continue
+                    rate_limited_exc = exc
+                    break
+                if isinstance(res, tuple):
+                    text = res[0]
+                    stream_ret = (res[1], res[2])
+                else:
+                    text = res
+                yielded = True
+                chunks.append(text)
+                yield text
+                break
+            except RateLimitedError as exc:
+                if yielded or attempt == 1:
+                    rate_limited_exc = exc
+                    break
+                guest = self._reset_guest(session_id)
+                guest_reset = True
+                continue
+        full = "".join(chunks)
+        if isinstance(stream_ret, tuple) and len(stream_ret) == 2:
+            self.context_manager.set_guest_state(session_id, stream_ret[0], stream_ret[1])
+        if rate_limited_exc is not None:
+            failure = self._failure(
+                session_id, experiment_context,
+                f"RATE_LIMITED: {rate_limited_exc}", guest_reset=True,
             )
+            failure["raw_text"] = full
+            if self.db is not None and full.strip():
+                self.context_manager.add_assistant_message(
+                    session_id, full,
+                    model=getattr(self.provider, "model", self.provider.name),
+                    validated=False,
+                )
+            return failure
+        return self._finish(session_id, experiment_context, full, guest_reset=guest_reset)
 
     @staticmethod
     def _safe_parse(text):
