@@ -10,6 +10,7 @@ ColumnLayout {
     property alias model: combo.model
     property alias currentIndex: combo.currentIndex
     property alias currentText: combo.currentText
+    property alias currentValue: combo.currentValue
     property string helperText: ""
     property string errorText: ""
     property bool valid: true
@@ -118,6 +119,21 @@ ColumnLayout {
         font.pixelSize: Theme.caption.size
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
+    }
+
+    function indexOfValue(v) {
+        var m = combo.model
+        if (!m)
+            return -1
+        for (var i = 0; i < m.length; i++) {
+            var item = m[i]
+            var val = item
+            if (item && typeof item === "object")
+                val = item.value !== undefined ? item.value : item.text
+            if (val === v)
+                return i
+        }
+        return -1
     }
 
     function validate() {

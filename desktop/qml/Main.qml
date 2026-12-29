@@ -328,11 +328,12 @@ ApplicationWindow {
                         spacing: Theme.spXs
 
                         Text {
+                            id: busySpinner
                             text: "◌"
                             color: Theme.primary
                             font.pixelSize: Theme.body.size
                             RotationAnimation on rotation {
-                                running: parent.visible
+                                running: busySpinner.visible
                                 loops: Animation.Infinite
                                 from: 0; to: 360; duration: 900
                             }

@@ -121,24 +121,42 @@ Item {
         }
     }
 
-    // Curve
-    Shape {
+    // Curve (Canvas 2D: ShapePath has no pathData property in Qt 6 QML,
+    // so the polyline is stroked directly on a canvas)
+    Canvas {
+        id: curveCanvas
         anchors.fill: parent
-        layer.enabled: true
+        antialiasing: true
 
-        ShapePath {
-            id: curvePath
-            strokeColor: Theme.primary
-            strokeWidth: 2.2
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-        }
-
-        ShapePath {
-            id: fillPath
-            strokeWidth: 0
-            fillColor: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12)
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            ctx.clearRect(0, 0, width, height)
+            if (!volumes || volumes.length < 2)
+                return
+            var baseY = height - padBottom
+            // filled area under the curve
+            ctx.beginPath()
+            for (var i = 0; i < volumes.length; i++) {
+                var px = xFor(volumes[i]), py = yFor(phValues[i])
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+            }
+            ctx.lineTo(xFor(volumes[volumes.length - 1]), baseY)
+            ctx.lineTo(xFor(volumes[0]), baseY)
+            ctx.closePath()
+            ctx.fillStyle = Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12)
+            ctx.fill()
+            // stroked curve
+            ctx.beginPath()
+            for (var j = 0; j < volumes.length; j++) {
+                var qx = xFor(volumes[j]), qy = yFor(phValues[j])
+                if (j === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy)
+            }
+            ctx.strokeStyle = Theme.primary.toString()
+            ctx.lineWidth = 2.2
+            ctx.lineJoin = "round"
+            ctx.lineCap = "round"
+            ctx.stroke()
         }
     }
 
@@ -200,18 +218,11 @@ Item {
     onHeightChanged: rebuild()
 
     function rebuild() {
-        if (volumes && volumes.length > 1) {
-            curvePath.pathData = buildPathData()
-            var area = buildPathData()
-            var lastX = xFor(volumes[volumes.length - 1])
-            var firstX = xFor(volumes[0])
-            var baseY = height - padBottom
-            fillPath.pathData = area + "L " + lastX.toFixed(1) + " " + baseY.toFixed(1)
-                                     + " L " + firstX.toFixed(1) + " " + baseY.toFixed(1) + " Z"
-            fillPath.strokeWidth = 0
-        } else {
-            curvePath.pathData = ""
-            fillPath.pathData = ""
-        }
+        curveCanvas.requestPaint()
+    }
+
+    Connections {
+        target: Theme
+        function onDarkChanged() { curveCanvas.requestPaint() }
     }
 }

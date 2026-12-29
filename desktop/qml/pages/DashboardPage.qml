@@ -200,6 +200,7 @@ Item {
 
                     delegate: Rectangle {
                         required property var modelData
+                        required property int index
                         Layout.fillWidth: true
                         implicitHeight: 44
                         radius: Theme.radiusSm

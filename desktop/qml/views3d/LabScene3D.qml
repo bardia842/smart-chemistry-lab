@@ -454,9 +454,9 @@ Item {
 
         // -- ground shadow catcher -------------------------------------------------------
         Model {
-            source: "#Plane"
+            source: "#Cube"  // thin ground slab (no #Plane primitive in Qt Quick 3D)
             position: Qt.vector3d(0, -9.05, 0)
-            scale: Qt.vector3d(0.042, 0.01, 0.03)
+            scale: Qt.vector3d(0.042, 0.001, 0.03)
             materials: PrincipledMaterial {
                 baseColor: Theme.dark ? "#0D1626" : "#D6E0EE"
                 roughness: 0.9
@@ -472,7 +472,9 @@ Item {
 
             PerspectiveCamera {
                 id: orbitCamera
-                z: 0.95
+                // Explicit position (not the z: shortcut) so the orbit
+                // controller reads the correct initial distance at init.
+                position: Qt.vector3d(0, 0, 0.95)
                 clipNear: 0.01
                 clipFar: 50
             }
@@ -538,6 +540,11 @@ Item {
         color: Theme.textMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.caption.size
+    }
+
+    Component.onCompleted: {
+        applyPreset("default")
+        console.log("[diag] lab camera pos=" + orbitCamera.position + " scenePos=" + orbitCamera.scenePosition)
     }
 
     function applyPreset(name) {
