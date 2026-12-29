@@ -43,7 +43,7 @@ from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 
 
 # ---------------------------------------------------------------------------

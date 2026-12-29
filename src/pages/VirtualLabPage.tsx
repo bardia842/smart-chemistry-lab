@@ -3,7 +3,8 @@ import { Droplets, RotateCcw, Save, Target } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LabScene } from "../components/three/LabScene";
 import { TitrationChart } from "../components/charts/TitrationChart";
-import { Badge, Button, Field, Input, Select, SliderRow, Spinner, SwitchRow } from "../components/ui";
+import { Dropdown } from "../components/ui/Dropdown";
+import { Badge, Button, Field, Input, SliderRow, Spinner, SwitchRow } from "../components/ui";
 import { engineCall } from "../services/engine";
 import { useApp } from "../store/app-store";
 import type { LabResult, MaterialRecord } from "../types";
@@ -291,34 +292,26 @@ export function VirtualLabPage() {
             <h3 className="card-title">{t("تنظیم آزمایش", "Experiment setup")}</h3>
             <div className="form-grid">
               <Field label={t("اسید", "Acid")}>
-                <Select
-                  value={acidMaterial?.id ?? ""}
-                  onChange={(event) => {
-                    const next = materials.find((m) => m.id === Number(event.target.value));
-                    if (next) setAcidId(next.id);
+                <Dropdown
+                  value={String(acidMaterial?.id ?? "")}
+                  ariaLabel={t("اسید", "Acid")}
+                  options={materials.map((m) => ({ value: String(m.id), label: m.name }))}
+                  onChange={(next) => {
+                    const found = materials.find((m) => m.id === Number(next));
+                    if (found) setAcidId(found.id);
                   }}
-                >
-                  {materials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
+                />
               </Field>
               <Field label={t("باز تیترکننده", "Titrant base")}>
-                <Select
-                  value={baseMaterial?.id ?? ""}
-                  onChange={(event) => {
-                    const next = materials.find((m) => m.id === Number(event.target.value));
-                    if (next) setBaseId(next.id);
+                <Dropdown
+                  value={String(baseMaterial?.id ?? "")}
+                  ariaLabel={t("باز تیترکننده", "Titrant base")}
+                  options={materials.map((m) => ({ value: String(m.id), label: m.name }))}
+                  onChange={(next) => {
+                    const found = materials.find((m) => m.id === Number(next));
+                    if (found) setBaseId(found.id);
                   }}
-                >
-                  {materials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
+                />
               </Field>
             </div>
             <div className="grid mt-4">
@@ -361,20 +354,22 @@ export function VirtualLabPage() {
           <div className="card card-pad">
             <h3 className="card-title">{t("تجهیزات و شرایط", "Equipment & conditions")}</h3>
             <Field label={t("شناساگر", "Indicator")}>
-              <Select
+              <Dropdown
                 value={indicator}
-                onChange={(event) => {
-                  setIndicator(event.target.value);
-                  void applyEquipment({ indicator: event.target.value });
+                ariaLabel={t("شناساگر", "Indicator")}
+                options={[
+                  { value: "universal", label: t("جهانی", "Universal") },
+                  { value: "phenolphthalein", label: t("فنل‌فتالئین", "Phenolphthalein") },
+                  { value: "methyl_orange", label: t("متیل اورانژ", "Methyl orange") },
+                  { value: "bromothymol_blue", label: t("برومو تیمول بلو", "Bromothymol blue") },
+                  { value: "litmus", label: t("لیتموس", "Litmus") },
+                  { value: "none", label: t("بدون شناساگر", "None") },
+                ]}
+                onChange={(next) => {
+                  setIndicator(next);
+                  void applyEquipment({ indicator: next });
                 }}
-              >
-                <option value="universal">{t("جهانی", "Universal")}</option>
-                <option value="phenolphthalein">{t("فنل‌فتالئین", "Phenolphthalein")}</option>
-                <option value="methyl_orange">{t("متیل اورانژ", "Methyl orange")}</option>
-                <option value="bromothymol_blue">{t("برومو تیمول بلو", "Bromothymol blue")}</option>
-                <option value="litmus">{t("لیتموس", "Litmus")}</option>
-                <option value="none">{t("بدون شناساگر", "None")}</option>
-              </Select>
+              />
             </Field>
             <div className="mt-4">
               <SliderRow

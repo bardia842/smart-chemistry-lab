@@ -114,6 +114,7 @@ export function AssistantPage() {
     readStorage<Record<string, ChatMessage[]>>(MESSAGES_KEY, {}),
   );
   const [input, setInput] = useState("");
+  const [sessionQuery, setSessionQuery] = useState("");
   const [thinking, setThinking] = useState(false);
   const [labState, setLabState] = useState<LabState | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -324,8 +325,15 @@ export function AssistantPage() {
               {t("جدید", "New")}
             </Button>
           </div>
+          <input
+            className="chat-search"
+            value={sessionQuery}
+            onChange={(event) => setSessionQuery(event.target.value)}
+            placeholder={t("جست‌وجوی گفت‌وگوها…", "Search conversations…")}
+            aria-label={t("جست‌وجوی گفت‌وگوها", "Search conversations")}
+          />
           <div className="chat-session-list">
-            {sessions.map((session) => (
+            {sessions.filter((session) => !sessionQuery.trim() || session.title.toLowerCase().includes(sessionQuery.trim().toLowerCase())).map((session) => (
               <div key={session.id} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                 <button
                   type="button"
