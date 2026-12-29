@@ -200,11 +200,13 @@ class AIPanel(QWidget):
 
     # --- message plumbing -----------------------------------------------------
     def _insert_message(self, widget):
-        # Keep the trailing stretch last.
-        stretch = self.messages_layout.itemAt(self.messages_layout.count() - 1)
-        self.messages_layout.removeItem(stretch)
-        self.messages_layout.addWidget(widget)
-        self.messages_layout.addItem(stretch)
+        # Keep the trailing stretch last by inserting before it (removing a
+        # QSpacerItem would delete its C++ object, so never reuse it).
+        index = self.messages_layout.count() - 1
+        if index < 0:
+            self.messages_layout.addWidget(widget)
+        else:
+            self.messages_layout.insertWidget(index, widget)
         self._scroll_to_bottom()
 
     def _remove_message(self, widget):
