@@ -471,6 +471,7 @@ class LabSceneGLWidget(QOpenGLWidget):
             return
         width = max(1, self.width())
         height = max(1, self.height())
+        GL.glViewport(0, 0, width, height)
         aspect = width / height
         az = math.radians(self.azimuth)
         el = math.radians(max(-5.0, min(70.0, self.elevation)))

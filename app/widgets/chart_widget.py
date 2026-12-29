@@ -116,7 +116,7 @@ class ChartWidget(QWidget):
                     angle=90,
                     pen=pg.mkPen(colors["eq"], width=1.6, style=Qt.DashLine),
                     label=f"هم‌ارزی ≈ {float(equivalence_ml):.2f} mL",
-                    labelOpts={"color": colors["eq"], "position": 0.96},
+                    labelOpts={"color": colors["eq"], "position": 0.5},
                 )
                 plot_item.addItem(line)
             if current_volume is not None and current_ph is not None:

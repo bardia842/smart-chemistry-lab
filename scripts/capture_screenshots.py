@@ -217,13 +217,13 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
             )
             if getattr(scene, "_prepared", False) and has_content:
                 painter = QPainter(pixmap)
-                painter.drawPixmap(origin, framebuffer)
+                painter.drawImage(origin, framebuffer)
                 painter.translate(origin)
                 scene._draw_overlay(painter)
                 painter.end()
                 composited = True
         except Exception as exc:
-            print(f"framebuffer composite skipped: {exc}", flush=True)
+            print(f"[capture] framebuffer composite skipped: {type(exc).__name__}: {exc}", flush=True)
         if not composited:
             try:
                 image = _render_scene_offscreen_gl(scene)
@@ -238,7 +238,7 @@ def shoot(window: MainWindow, app, page_index: int, path: Path, size=(1600, 900)
                 else:
                     print("[capture] offscreen GL image has no content", flush=True)
             except Exception as exc:
-                print(f"offscreen GL render skipped: {type(exc).__name__}: {exc}", flush=True)
+                print(f"[capture] offscreen GL render skipped: {type(exc).__name__}: {exc}", flush=True)
         if not composited:
             try:
                 painter = QPainter(pixmap)

@@ -1,8 +1,18 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QSpinBox, QSplitter, QToolBox, QVBoxLayout, QWidget,
+    QLineEdit, QPushButton, QScrollArea, QSpinBox, QSplitter, QToolBox, QVBoxLayout, QWidget,
 )
+
+def _scrollable(page):
+    """Wrap a ToolBox page in a scroll area so tall content is never clipped."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    area.setWidget(page)
+    return area
+
 
 from app.widgets.chart_widget import ChartWidget
 from app.widgets.lab_scene_gl import LabSceneGLWidget
@@ -136,7 +146,7 @@ class LabPanel(QWidget):
         base_layout.addRow("Kb", self.kb_edit)
         experiment_layout.addLayout(base_layout)
         experiment_layout.addStretch()
-        self.toolbox.addItem(experiment_page, "تنظیم آزمایش")
+        self.toolbox.addItem(_scrollable(experiment_page), "تنظیم آزمایش")
 
         add_page = QWidget()
         add_layout = QVBoxLayout(add_page)
@@ -174,7 +184,7 @@ class LabPanel(QWidget):
         buttons_grid.addWidget(self.curve_button, 3, 0, 1, 2)
         add_layout.addLayout(buttons_grid)
         add_layout.addStretch()
-        self.toolbox.addItem(add_page, "افزودن محلول")
+        self.toolbox.addItem(_scrollable(add_page), "افزودن محلول")
 
         equip_page = QWidget()
         equip_layout = QVBoxLayout(equip_page)
@@ -210,7 +220,7 @@ class LabPanel(QWidget):
         equip_form.addRow("دمای هیتر (°C)", self.hotplate_temp_spin)
         equip_layout.addLayout(equip_form)
         equip_layout.addStretch()
-        self.toolbox.addItem(equip_page, "شناساگر و تجهیزات")
+        self.toolbox.addItem(_scrollable(equip_page), "شناساگر و تجهیزات")
 
         controls = QWidget(self)
         controls.setMinimumWidth(330)
@@ -439,7 +449,7 @@ class LabPanel(QWidget):
             self.status_label.setText("باز اضافی افزوده شده است؛ pH بالاتر از هم‌ارزی است")
         color = str(state.get("liquid_color") or "#38BDF8")
         self.color_preview.setStyleSheet(f"background-color: {color}; border-radius: 9px; padding: 6px 10px; font-weight: 700;")
-        self.color_preview.setText(f"رنگ محلول با شناساگر: {color}")
+        self.color_preview.setText(f"رنگ محلول با شناساگر: \u2066{color}\u2069")
         scene_state = dict(state)
         scene_state["pH_text"] = f"pH {ph:.2f}"
         self.scene.set_state(scene_state)
