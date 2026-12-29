@@ -135,7 +135,6 @@ Item {
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.08
                     metalness: 0.0
-                    transmission: 0.75
                 }
             }
             // burette liquid column (shrinks as base is added)
@@ -161,7 +160,6 @@ Item {
                     opacity: 0.3
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.08
-                    transmission: 0.6
                 }
             }
             // stopcock
@@ -223,7 +221,6 @@ Item {
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.08
                     metalness: 0.0
-                    transmission: 0.8
                     cullMode: Material.DoubleSided
                 }
             }
@@ -237,7 +234,6 @@ Item {
                     opacity: 0.35
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.12
-                    transmission: 0.5
                 }
             }
             // liquid volume (height + colour driven by engine state)
@@ -252,7 +248,6 @@ Item {
                     opacity: 0.82
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.12
-                    transmission: 0.25
                 }
                 Behavior on position.y { NumberAnimation { duration: Theme.animNormal; easing.type: Theme.animCurve } }
                 Behavior on scale.y { NumberAnimation { duration: Theme.animNormal; easing.type: Theme.animCurve } }
@@ -308,7 +303,6 @@ Item {
                     opacity: 0.22
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.09
-                    transmission: 0.7
                     cullMode: Material.DoubleSided
                 }
             }
@@ -321,7 +315,6 @@ Item {
                     opacity: 0.25
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.09
-                    transmission: 0.7
                 }
             }
             Model {
@@ -351,7 +344,6 @@ Item {
                     opacity: 0.22
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.09
-                    transmission: 0.7
                 }
             }
             Model {
@@ -363,7 +355,6 @@ Item {
                     opacity: 0.25
                     alphaMode: PrincipledMaterial.Blend
                     roughness: 0.09
-                    transmission: 0.7
                 }
             }
             Model {
@@ -418,7 +409,6 @@ Item {
                             opacity: 0.28
                             alphaMode: PrincipledMaterial.Blend
                             roughness: 0.1
-                            transmission: 0.6
                         }
                     }
                     Model {
@@ -458,8 +448,7 @@ Item {
                 materials: PrincipledMaterial {
                     baseColor: "#0F172A"
                     roughness: 0.2
-                    emissiveColor: "#14532D"
-                    emissiveFactor: 0.55
+                    emissiveFactor: Qt.vector3d(0.08, 0.33, 0.18)
                 }
             }
         }
