@@ -17,6 +17,8 @@ import '../pages/reports_page.dart';
 import '../pages/settings_page.dart';
 import '../services/engine_bridge.dart';
 import '../strings.dart';
+import 'command_palette.dart';
+import 'floating_inspector.dart';
 
 /// Desktop application shell: borderless Fluent window frame (custom
 /// TitleBar + native caption controls), collapsible NavigationPane and
@@ -36,6 +38,77 @@ class _AppShellState extends State<AppShell> {
   final TextEditingController _jumpController = TextEditingController();
   final FocusNode _jumpFocus = FocusNode();
   String _engineStatus = '';
+  bool _inspectorOpen = false;
+
+  List<PaletteCommand> _commands() {
+    final fa = widget.appState.fa;
+    return [
+      for (var i = 0; i < kSections.length; i++)
+        PaletteCommand(
+          titleFa: 'رفتن به ${kSections[i].fa}',
+          titleEn: 'Go to ${kSections[i].en}',
+          hintFa: 'بخش برنامه',
+          hintEn: 'Application section',
+          icon: FluentIcons.go,
+          shortcut: 'Ctrl+${i + 1}',
+          run: () => _goTo(i),
+        ),
+      PaletteCommand(
+        titleFa: 'آزمایش جدید',
+        titleEn: 'New experiment',
+        hintFa: 'بازنشانی آزمایشگاه و رفتن به آن',
+        hintEn: 'Reset the lab and open it',
+        icon: FluentIcons.test_beaker,
+        run: () async {
+          _goTo(kLabIndex);
+          try {
+            await widget.bridge.call('lab.reset');
+          } catch (_) {}
+        },
+      ),
+      PaletteCommand(
+        titleFa: _inspectorOpen ? 'بستن بازرس آزمایش' : 'باز کردن بازرس آزمایش',
+        titleEn: _inspectorOpen ? 'Close experiment inspector' : 'Open experiment inspector',
+        hintFa: 'پنل شناور وضعیت زنده آزمایش',
+        hintEn: 'Floating live experiment panel',
+        icon: FluentIcons.info,
+        shortcut: 'Ctrl+I',
+        run: () => setState(() => _inspectorOpen = !_inspectorOpen),
+      ),
+      PaletteCommand(
+        titleFa: 'تغییر تم روشن/تیره',
+        titleEn: 'Toggle light/dark theme',
+        hintFa: 'ظاهر برنامه',
+        hintEn: 'Application appearance',
+        icon: FluentIcons.color,
+        run: widget.appState.toggleDarkLight,
+      ),
+      PaletteCommand(
+        titleFa: 'تغییر زبان فارسی/English',
+        titleEn: 'Switch language fa/EN',
+        hintFa: 'زبان رابط کاربری',
+        hintEn: 'Interface language',
+        icon: FluentIcons.globe,
+        run: () => widget.appState.setFa(!fa),
+      ),
+      PaletteCommand(
+        titleFa: 'راه‌اندازی مجدد موتور علمی',
+        titleEn: 'Restart science engine',
+        hintFa: 'فرایند Python موتور',
+        hintEn: 'Python engine process',
+        icon: FluentIcons.refresh,
+        run: () async {
+          await widget.bridge.restart();
+          _bootEngine();
+        },
+      ),
+    ];
+  }
+
+  void _openPalette() {
+    showCommandPalette(context,
+        fa: widget.appState.fa, commands: _commands());
+  }
 
   List<PaneItem> get _items {
     final fa = widget.appState.fa;
@@ -159,6 +232,125 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
+  Widget _menuBar(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final fa = widget.appState.fa;
+    MenuFlyoutItem item(String faText, String enText, VoidCallback run) =>
+        MenuFlyoutItem(
+          text: Text(tr(fa, faText, enText)),
+          onPressed: run,
+        );
+    return Container(
+      height: 34,
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      decoration: BoxDecoration(
+        color: theme.resources.controlFillColorSecondary,
+        border: Border(
+          bottom: BorderSide(color: theme.resources.controlStrokeColorDefault),
+        ),
+      ),
+      child: Row(
+        children: [
+          DropDownButton(
+            title: Text(tr(fa, 'پرونده', 'File')),
+            items: [
+              item('آزمایش جدید', 'New experiment', () async {
+                _goTo(kLabIndex);
+                try {
+                  await widget.bridge.call('lab.reset');
+                } catch (_) {}
+              }),
+              item('گزارش و خروجی', 'Reports & exports',
+                  () => _goTo(7)),
+              item('تنظیمات', 'Settings', () => _goTo(kSettingsIndex)),
+            ],
+          ),
+          DropDownButton(
+            title: Text(tr(fa, 'نمایش', 'View')),
+            items: [
+              item('پالت دستورها (Ctrl+K)', 'Command palette (Ctrl+K)',
+                  _openPalette),
+              item(
+                  _inspectorOpen ? 'بستن بازرس آزمایش' : 'بازرس آزمایش شناور',
+                  _inspectorOpen
+                      ? 'Close inspector'
+                      : 'Floating experiment inspector',
+                  () => setState(() => _inspectorOpen = !_inspectorOpen)),
+              item('تم روشن/تیره', 'Light/dark theme',
+                  widget.appState.toggleDarkLight),
+              item('زبان فارسی/English', 'Language fa/EN',
+                  () => widget.appState.setFa(!fa)),
+            ],
+          ),
+          DropDownButton(
+            title: Text(tr(fa, 'ابزارها', 'Tools')),
+            items: [
+              item('دستیار هوشمند', 'AI assistant',
+                  () => _goTo(kAssistantIndex)),
+              item('بانک مواد PubChem', 'Chemical database', () => _goTo(2)),
+              item('راه‌اندازی مجدد موتور', 'Restart engine', () async {
+                await widget.bridge.restart();
+                _bootEngine();
+              }),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            'Ctrl+K',
+            style: TextStyle(
+              fontSize: 11,
+              fontFamily: 'Consolas',
+              color: theme.resources.textFillColorTertiary,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusBar(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final fa = widget.appState.fa;
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: theme.resources.controlFillColorSecondary,
+        border: Border(
+          top: BorderSide(color: theme.resources.controlStrokeColorDefault),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _engineStatus.isEmpty
+                ? FluentIcons.plug_disconnected
+                : FluentIcons.plug_connected,
+            size: 12,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              _engineStatus.isEmpty
+                  ? tr(fa, 'در حال اتصال به موتور…', 'Connecting to engine…')
+                  : _engineStatus,
+              style: const TextStyle(fontSize: 11),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text(
+            '${kSections[_selected].get(fa)} · Ctrl+K · Ctrl+I',
+            style: TextStyle(
+              fontSize: 11,
+              color: theme.resources.textFillColorSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
@@ -166,6 +358,49 @@ class _AppShellState extends State<AppShell> {
     final dark = theme.brightness == Brightness.dark;
     final items = _items;
 
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _openPalette,
+        const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
+            setState(() => _inspectorOpen = !_inspectorOpen),
+        for (var i = 0; i < kSections.length; i++)
+          SingleActivator(
+            LogicalKeyboardKey(0x00000000031 + i), // digit1..digit9
+            control: true,
+          ): () => _goTo(i),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                _menuBar(context),
+                Expanded(child: _navigationView(context, theme, fa, dark, items)),
+                _statusBar(context),
+              ],
+            ),
+            if (_inspectorOpen)
+              FloatingInspector(
+                bridge: widget.bridge,
+                fa: fa,
+                engineStatus: _engineStatus,
+                onClose: () => setState(() => _inspectorOpen = false),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navigationView(
+    BuildContext context,
+    FluentThemeData theme,
+    bool fa,
+    bool dark,
+    List<PaneItem> items,
+  ) {
     return NavigationView(
       titleBar: TitleBar(
         icon: Container(
