@@ -108,10 +108,12 @@ class _SmartChemistryLabAppState extends State<SmartChemistryLabApp> {
           theme: FluentThemeData(
             brightness: Brightness.light,
             accentColor: brandAccent,
+            fontFamily: 'Vazirmatn',
           ),
           darkTheme: FluentThemeData(
             brightness: Brightness.dark,
             accentColor: brandAccent,
+            fontFamily: 'Vazirmatn',
           ),
           home: Directionality(
             textDirection: _appState.fa ? TextDirection.rtl : TextDirection.ltr,

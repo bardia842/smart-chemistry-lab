@@ -10,12 +10,18 @@ locally) instead of hand-rolling web-style widgets in Dart.
 | Package | Repo | Version | License | Role |
 |---|---|---|---|---|
 | `fluent_ui` | github.com/bdlukaa/fluent_ui (3,497★, pushed 2026-12-29) | 4.18.2+1 | BSD-3-Clause | WinUI 3 controls: `NavigationView`, `NavigationPane` (collapsible), `TitleBar` + `WindowButtons`, `FluentThemeData`, `FluentIcons`, flyouts, dialogs, InfoBar |
-| `window_manager` | github.com/leanflutter/window_manager (853★) | 0.7.2 | MIT | Hidden/custom title bar (`TitleBarStyle.hidden`), minimum size, show/close control |
+| `window_manager` | github.com/leanflutter/window_manager (853★) | 0.5.2 (pinned) | MIT | Hidden/custom title bar (`TitleBarStyle.hidden`), minimum size, show/close control |
 | `flutter_acrylic` | github.com/alexmercerind/flutter_acrylic | 1.1.4 | BSD-3-Clause | Mica/Acrylic window materials (`WindowEffect.mica`) |
 | `lucide_icons_flutter` | github.com/vqh2602/lucide-flutter-main | 4.0.5 | — | Lucide icon set (same family as the React build) for gaps in the Fluent set |
 
 Rejected: `bitsdojo_window` (last push 2023-12-24 — stale; `window_manager`
 is the maintained path and is what the fluent_ui gallery itself uses).
+`window_manager` is pinned to the 0.5.x legacy API deliberately: 0.7+ pulls
+a nativeapi build hook requiring GTK dev packages on Linux hosts, while the
+0.5.x API (`windowManager` singleton, `WindowListener` mixin) is stable and
+complete for this shell. Screenshots of the Flutter widgets are rendered by
+golden tests in CI (the dev sandbox cannot compile the app within its RAM)
+and archived as the `flutter-assistant-screenshots` workflow artifact.
 
 ## Desktop color scheme (Fluent/WinUI tokens)
 

@@ -14,7 +14,9 @@ dependencies:
   # TitleBar, FluentIcons). https://github.com/bdlukaa/fluent_ui (BSD-3-Clause)
   fluent_ui: ^4.18.2
   # Borderless/custom title bar + window control. https://github.com/leanflutter/window_manager (MIT)
-  window_manager: ^0.7.2
+  # Pinned to the 0.5.x legacy API by choice: stable and hook-free
+  # (0.7+ pulls a nativeapi build hook requiring GTK dev packages).
+  window_manager: ^0.5.0
   # Mica/Acrylic window materials. https://github.com/alexmercerind/flutter_acrylic (BSD-3-Clause)
   flutter_acrylic: ^1.1.4
   # Lucide icons port (same icon family as the React build).
@@ -27,3 +29,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700

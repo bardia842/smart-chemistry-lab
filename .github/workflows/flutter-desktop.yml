@@ -33,7 +33,17 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: flutter test
+        run: flutter test --exclude-tags golden
+
+      - name: Render golden screenshots
+        run: flutter test test/golden_shots_test.dart --update-goldens
+
+      - name: Upload rendered screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-assistant-screenshots
+          path: desktop_flutter/test/goldens/*.png
+          if-no-files-found: error
 
       - name: Build Windows (release)
         run: flutter build windows --release
