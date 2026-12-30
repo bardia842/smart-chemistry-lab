@@ -67,6 +67,7 @@ class ChatStore extends ChangeNotifier {
   final Map<String, List<ChatMessage>> messages = {};
   String? activeSessionId;
   bool _loaded = false;
+  bool ready = false;
 
   ChatSession? get activeSession {
     for (final s in sessions) {
@@ -112,6 +113,7 @@ class ChatStore extends ChangeNotifier {
       // Corrupt store must never block the assistant page.
     }
     activeSessionId ??= sessions.isEmpty ? null : sessions.first.id;
+    ready = true;
     notifyListeners();
   }
 

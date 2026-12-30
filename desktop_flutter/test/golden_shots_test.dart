@@ -51,7 +51,7 @@ class _FakeBridge extends EngineBridge {
   }
 }
 
-void _seedChats() {
+String _seedData() {
   final now = DateTime.now().toIso8601String();
   final data = {
     'sessions': [
@@ -76,8 +76,22 @@ void _seedChats() {
     },
     'activeSessionId': 's1',
   };
-  File('${appDataDir().path}/assistant_chats.json')
-      .writeAsStringSync(jsonEncode(data));
+  return jsonEncode(data);
+}
+
+Future<void> _writeStore(WidgetTester tester, String contents) async {
+  await tester.runAsync(() async {
+    final f = File('${appDataDir().path}/assistant_chats.json');
+    for (var i = 0; i < 12; i++) {
+      try {
+        f.writeAsStringSync(contents);
+        return;
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    }
+    f.writeAsStringSync(contents);
+  });
 }
 
 Widget _harness(Brightness brightness) {
@@ -116,7 +130,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('assistant dark with messages', (tester) async {
-    _seedChats();
+    await _writeStore(tester, _seedData());
     await _pump(tester, Brightness.dark);
     await expectLater(
       find.byType(AssistantPage),
@@ -125,7 +139,7 @@ void main() {
   });
 
   testWidgets('assistant light with messages', (tester) async {
-    _seedChats();
+    await _writeStore(tester, _seedData());
     await _pump(tester, Brightness.light);
     await expectLater(
       find.byType(AssistantPage),
@@ -134,8 +148,7 @@ void main() {
   });
 
   testWidgets('assistant empty state', (tester) async {
-    final f = File('${appDataDir().path}/assistant_chats.json');
-    if (f.existsSync()) f.deleteSync();
+    await _writeStore(tester, '{"sessions":[],"messages":{}}');
     await _pump(tester, Brightness.dark);
     await expectLater(
       find.byType(AssistantPage),

@@ -569,15 +569,18 @@ class _AssistantPageState extends State<AssistantPage> {
               runSpacing: 8,
               children: [
                 for (final s in _suggestions)
-                  Button(
-                    onPressed: () => _send(s),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.flaskConical, size: 14),
-                        const SizedBox(width: 6),
-                        Text(s),
-                      ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Button(
+                      onPressed: () => _send(s),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.flaskConical, size: 14),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(s)),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -678,7 +681,9 @@ class _AssistantPageState extends State<AssistantPage> {
                 ),
               ),
               Expanded(
-                child: msgs.isEmpty && !_busy
+                child: !_store.ready
+                    ? const Center(child: ProgressRing())
+                    : msgs.isEmpty && !_busy
                     ? _emptyState(theme)
                     : ListView.builder(
                         controller: _scroll,
