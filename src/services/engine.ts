@@ -285,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.4.1", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.5.0", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -325,6 +325,8 @@ class LocalEngine {
       }
       case "lab.state":
         return this.labResult();
+      case "lab.phAt":
+        return { volume_ml: Number(params.volume_ml ?? 0), ph: phAt(this.acid, this.base, Number(params.volume_ml ?? 0), this.kw()) };
       case "pubchem.search": {
         const results = await searchPubChem(String(params.query ?? ""), String(params.input_type ?? "auto"));
         const cached = readJson<ChemicalRecord[]>("scl-chemicals-v2", []);

@@ -114,6 +114,7 @@ export function VirtualLabPage() {
               acidVol?: number;
               baseConc?: number;
               indicator?: string;
+              addBaseMl?: number;
             };
             const pAcid = materialsData.materials.find((m) => m.id === preset.acidId) ?? matchedAcid;
             const pBase = materialsData.materials.find((m) => m.id === preset.baseId) ?? matchedBase;
@@ -133,9 +134,18 @@ export function VirtualLabPage() {
                 base: baseSpec(pBase, bConc),
                 indicator: ind,
               });
+              const addBaseMl = typeof preset.addBaseMl === "number" && preset.addBaseMl > 0 ? preset.addBaseMl : 0;
+              const finalData = addBaseMl > 0
+                ? await engineCall<LabResult>("lab.addBase", { volume_ml: addBaseMl })
+                : resetData;
               if (!cancelled) {
-                setResult(resetData);
-                pushToast(t("آزمایش از دستیار اعمال شد", "Experiment applied from assistant"), `${pAcid.name} · ${pBase.name}`);
+                setResult(finalData);
+                pushToast(
+                  t("آزمایش از دستیار اعمال شد", "Experiment applied from assistant"),
+                  addBaseMl > 0
+                    ? `${pAcid.name} · ${pBase.name} · +${addBaseMl} mL · pH ${finalData.state.ph.toFixed(3)}`
+                    : `${pAcid.name} · ${pBase.name}`,
+                );
               }
             }
           }

@@ -44,3 +44,30 @@ def test_agent_snapshot_prediction_and_measurements():
     assert snapshot["measured_points_recent"]
     assert snapshot["curve_sample"]
     assert snapshot["max_slope"]["slope"] > 0
+
+
+def test_parse_delta_ml_with_zwnj_and_persian_digits():
+    # Real-world phrasing: «۲ میلی‌لیتر» with U+200C نيم‌فاصله inside the unit.
+    assert parse_delta_ml("اگر ۲ میلی‌لیتر باز بیشتر اضافه کنم؟") == 2.0
+    assert parse_delta_ml("یک میلی‌لیتر اضافه کن") == 1.0
+    assert parse_delta_ml("اگر ۱۰ میلی‌لیتر اضافه شود") == 10.0
+
+
+def test_agent_snapshot_ph_scenarios_are_engine_exact():
+    simulation = make_simulation()
+    simulation.add_base(2.0)
+    snapshot = simulation.agent_snapshot("وضعیت را بگو")
+    by_extra = {s["extra_ml"]: s for s in snapshot["ph_scenarios"]}
+    assert abs(by_extra[2.0]["ph"] - simulation.ph_at(4.0)) < 1e-9
+    assert by_extra[2.0]["volume_ml"] == 4.0
+    assert snapshot["remaining_to_equivalence_ml"] == 23.0
+    assert snapshot["excess_species"] == "acid"
+    assert snapshot["suggested_next_ml"] == 2.0
+    assert abs(snapshot["equivalence_ph"] - 7.0) < 0.05
+
+
+def test_agent_snapshot_scenario_reaches_equivalence_exactly():
+    simulation = make_simulation()
+    snapshot = simulation.agent_snapshot("وضعیت را بگو")
+    eq = [s for s in snapshot["ph_scenarios"] if abs(s["volume_ml"] - simulation.equivalence_ml) < 1e-9]
+    assert eq and abs(eq[0]["ph"] - 7.0) < 0.05

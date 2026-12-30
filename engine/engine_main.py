@@ -42,15 +42,35 @@ from app.services.export_service import (
 )
 from modules.chemical_database.models import Chemical
 from modules.reporting.report_generator import ReportGenerator
-from modules.virtual_lab.simulation import AcidSpec, BaseSpec
+from modules.virtual_lab.simulation import AcidSpec, BaseSpec, _normalize_question_text, parse_delta_ml
 from modules.ai_assistant.assistant import extract_scl_actions
 
-VERSION = "2.4.1"
+VERSION = "2.5.0"
 
 
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+def _dedupe_repeated_lines(markdown: str) -> str:
+    """Drop a line repeating the previous non-empty line (model stutter).
+
+    Emphasis/backticks are ignored for the comparison, so an equation the
+    model printed twice — once plain, once italicized — collapses to one.
+    """
+    def norm(line: str) -> str:
+        return re.sub(r"[*_`$#>\s]+", "", line).strip().lower()
+    out = []
+    prev = ""
+    for line in str(markdown).split("\n"):
+        n = norm(line)
+        if n and n == prev and len(n) >= 8:
+            continue
+        out.append(line)
+        if n:
+            prev = n
+    return "\n".join(out)
+
+
 def context_summary(context: dict) -> str:
     measured = context.get("measured_ph")
     measured_text = f"{float(measured):.3f}" if isinstance(measured, (int, float)) else "—"
@@ -252,6 +272,7 @@ class Engine:
             "lab.fillBurette": lambda p: self._lab_stateful(self.controller.fill_burette),
             "lab.equipment": self._lab_equipment,
             "lab.state": lambda p: self._lab_stateful(self.controller.simulation_state),
+            "lab.phAt": lambda p: {"volume_ml": float(p.get("volume_ml") or 0.0), "ph": float(self.controller.simulation.ph_at(float(p.get("volume_ml") or 0.0)))},
             "pubchem.search": self._pubchem_search,
             "pubchem.safety": self._pubchem_safety,
             "pubchem.molecule": self._pubchem_molecule,
@@ -619,7 +640,7 @@ class Engine:
             tools["pubchem_json"] = pubchem_context
         return question, tools
 
-    def _ai_actions(self, tools, context):
+    def _ai_actions(self, tools, context, question=""):
         """Deterministic app actions the UI can offer as one-click cards."""
         actions = []
         pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
@@ -676,9 +697,65 @@ class Engine:
                     })
             except Exception:  # noqa: BLE001 - chart is optional garnish
                 pass
+        # --- v2.5.0 agent actions: exact prediction, actually titrate, export ---
+        try:
+            sim = self.controller.simulation
+            current_ml = float(context.get("base_volume_ml") or 0.0)
+            qtext = _normalize_question_text(str(question or ""))
+            qlower = qtext.lower()
+            delta = None
+            target_ml = None
+            ph_after = None
+            if prediction:
+                delta = float(prediction["extra_ml"])
+                target_ml = float(prediction["volume_after_ml"])
+                ph_after = float(prediction["ph_after"])
+            else:
+                imperative = any(w in qtext for w in ("اضافه کن", "انجام بده", "شروع کن", "تیتر کن", "اجرا کن")) or any(
+                    w in qlower for w in ("add ", "titrate", "do it", "run the")
+                )
+                if imperative:
+                    delta = parse_delta_ml(question) or 1.0
+                    target_ml = max(0.0, current_ml + float(delta))
+                    ph_after = float(sim.ph_at(target_ml))
+            if delta is not None and target_ml is not None and ph_after is not None:
+                eq_ml = float(sim.equivalence_ml)
+                actions.append({
+                    "type": "predict_ph",
+                    "extra_ml": float(delta),
+                    "volume_before_ml": current_ml,
+                    "volume_after_ml": float(target_ml),
+                    "ph_before": float(sim.ph_at(current_ml)),
+                    "ph_after": float(ph_after),
+                    "equivalence_ml": eq_ml,
+                })
+                if acid_name and base_name:
+                    actions.append({
+                        "type": "add_titrant",
+                        "volume_ml": float(delta),
+                        "target_volume_ml": float(target_ml),
+                        "ph_after": float(ph_after),
+                        "equivalence_ml": eq_ml,
+                        "acid": {
+                            "name": acid_name,
+                            "concentration": context.get("acid_concentration"),
+                            "volume_ml": context.get("acid_volume_ml"),
+                        },
+                        "base": {
+                            "name": base_name,
+                            "concentration": context.get("base_concentration"),
+                        },
+                        "indicator": context.get("indicator") or "universal",
+                    })
+            if any(w in qtext for w in ("گزارش", "دانلود", "خروجی")) or any(
+                w in qlower for w in ("report", "download", "export")
+            ):
+                actions.append({"type": "export_report"})
+        except Exception:  # noqa: BLE001 - agent actions are garnish, never fatal
+            pass
         return actions
 
-    def _ai_finalize(self, result, tools):
+    def _ai_finalize(self, result, tools, question=""):
         if not isinstance(result, dict):
             result = {"ok": False, "error": "invalid assistant result", "parsed": None,
                       "internal_computation": {}, "raw_text": str(result)}
@@ -720,15 +797,24 @@ class Engine:
         elif isinstance(parsed, dict) and parsed.get("explanation_fa"):
             markdown = result_to_markdown(parsed, internal, context_text)
         elif model_markdown:
-            markdown = model_markdown
-            if internal.get("ph") is not None and "نتیجه محاسبات" not in markdown:
+            markdown = _dedupe_repeated_lines(model_markdown)
+            if internal.get("ph") is not None and "نتیجه محاسبات" not in markdown and not (
+                f"{float(internal['ph']):.3f}" in markdown and "موتور" in markdown
+            ):
                 markdown += _ph_section()
         else:
             markdown = result_to_markdown(parsed, internal, context_text)
 
+        def _has_number(md, value):
+            try:
+                v = float(value)
+            except (TypeError, ValueError):
+                return False
+            return any(f"{v:.{d}f}" in md for d in (3, 2))
+
         if not rate_limited:
             prediction = tools.get("prediction") if isinstance(tools, dict) else None
-            if prediction:
+            if prediction and "پیش‌بینی موتور" not in markdown and not _has_number(markdown, prediction.get("ph_after")):
                 markdown += (
                     "\n\n## پیش‌بینی موتور علمی\n\n"
                     f"- حجم افزوده فعلی: **{float(prediction['volume_before_ml']):.3f} mL**\n"
@@ -739,7 +825,11 @@ class Engine:
                     f"- نقطه هم‌ارزی: **{float(prediction['equivalence_ml']):.3f} mL**"
                 )
             max_slope = tools.get("max_slope") if isinstance(tools, dict) else None
-            if max_slope and max_slope.get("slope") is not None:
+            if (
+                max_slope and max_slope.get("slope") is not None
+                and "بیشینه شیب" not in markdown and "تحلیل منحنی" not in markdown
+                and not _has_number(markdown, max_slope.get("volume_ml"))
+            ):
                 markdown += (
                     "\n\n## تحلیل منحنی\n\n"
                     f"- بیشینه شیب منحنی در حجم **{float(max_slope['volume_ml']):.3f} mL** رخ می‌دهد"
@@ -747,7 +837,11 @@ class Engine:
                     + f" و مقدار آن **{float(max_slope['slope']):.3f} pH/mL** است."
                 )
             pubchem_ctx = tools.get("pubchem_json") if isinstance(tools, dict) else None
-            if isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid"):
+            if (
+                isinstance(pubchem_ctx, dict) and pubchem_ctx.get("cid")
+                and "داده PubChem" not in markdown
+                and not (str(pubchem_ctx["cid"]) in markdown and "PubChem" in markdown)
+            ):
                 lines = [f"- CID: **{pubchem_ctx['cid']}**"]
                 if pubchem_ctx.get("formula"):
                     lines.append(f"- فرمول: **{pubchem_ctx['formula']}**")
@@ -765,16 +859,30 @@ class Engine:
                     lines.append(f"- نام IUPAC: {pubchem_ctx['iupac_name']}")
                 markdown += "\n\n## داده PubChem (REST JSON)\n\n" + "\n".join(lines)
 
+        def _action_key(a):
+            t = a.get("type")
+            if t == "predict_ph":
+                return ("predict_ph", round(float(a.get("extra_ml") or a.get("volume_after_ml") or 0), 4))
+            if t == "add_titrant":
+                return ("add_titrant", round(float(a.get("volume_ml") or 0), 4))
+            if t == "export_report":
+                return ("export_report",)
+            return json.dumps(a, sort_keys=True, ensure_ascii=False)
+
         actions = []
-        seen = set()
-        candidates = list(result.get("actions") or []) + self._ai_actions(tools, context)
+        index = {}
+        candidates = list(result.get("actions") or []) + self._ai_actions(tools, context, question)
         for action in candidates:
             if not isinstance(action, dict) or not action.get("type"):
                 continue
-            key = json.dumps(action, sort_keys=True, ensure_ascii=False)
-            if key in seen:
+            key = _action_key(action)
+            if key in index:
+                prev = actions[index[key]]
+                # prefer the engine's exact-value variant over the model's
+                if isinstance(action.get("ph_after"), (int, float)) and not isinstance(prev.get("ph_after"), (int, float)):
+                    actions[index[key]] = action
                 continue
-            seen.add(key)
+            index[key] = len(actions)
             actions.append(action)
         if actions and not rate_limited:
             markdown += "\n\n```scl-actions\n" + json.dumps(actions, ensure_ascii=False) + "\n```"
@@ -802,7 +910,7 @@ class Engine:
             # non-streamed answer for direct in-process callers.
             params = {k: v for k, v in params.items() if k not in ("stream", "stream_id")}
         result = self.controller.ask_ai(question, {"agent_tools": tools})
-        return self._ai_finalize(result, tools)
+        return self._ai_finalize(result, tools, question)
 
     def ai_stream(self, params):
         """Yield ("delta", text) live; finish with ("final", result_dict)."""
@@ -816,7 +924,7 @@ class Engine:
                 result = stop.value
                 break
             yield ("delta", chunk)
-        yield ("final", self._ai_finalize(result, tools))
+        yield ("final", self._ai_finalize(result, tools, question))
 
     def _ai_new_session(self, params):
         session_id = self.controller.new_chat_session()

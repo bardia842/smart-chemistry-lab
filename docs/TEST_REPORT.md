@@ -314,3 +314,61 @@ Known limits (accepted): ChatGPT's interactive widgets themselves
 to text or dropped rather than reimplemented; citations are removed, not
 made clickable; `<table-cell>` markup without a separator row renders as
 text lines, not a GFM table.
+
+## 11) v2.5.0 — assistant agent upgrade: dedupe engine sections, exact hypothetical pH, real titrant/predict/report/page actions
+
+User-reported problems on v2.4.1 (transcript supplied):
+1. The "## تحلیل منحنی — بیشینه شیب منحنی در حجم 24.790 mL … 9.196 pH/mL"
+   block appeared after nearly every answer.
+2. "اگر ۲ میلی‌لیتر باز بیشتر اضافه کنم pH چقدر می‌شود؟" was answered with
+   "exact value unavailable" (and a current-pH block instead).
+3. "خودت انجام بده" was answered with "I have no direct access to add
+   solution" — the assistant was not acting like an agent.
+
+Root causes found:
+- `Engine._ai_finalize` unconditionally appended the max-slope ("تحلیل
+  منحنی"), prediction and PubChem sections to every answer (only the pH
+  section was guarded), even when the model had already stated the same
+  numbers — hence the repetition. Streaming itself was innocent: the final
+  markdown replaces the live bubble.
+- `parse_delta_ml` used a regex requiring a regular space in «میلی‌لیتر»,
+  but Persian text uses ZWNJ (U+200C), which `\s` does not match, so the
+  hypothetical-volume prediction was None for the most common phrasing.
+
+Fixes:
+- **Dedupe in `_ai_finalize`**: prediction/max-slope/PubChem sections are
+  skipped when the model text already contains the section heading, the
+  keyword, or the exact formatted value. A line-level dedupe
+  (`_dedupe_repeated_lines`) collapses an equation printed twice (plain,
+  then italicized).
+- **`parse_delta_ml` normalization**: ZWNJ → space, Arabic ي/ك/ة → ی/ک/ه,
+  Persian decimal ٫ handled; «۲ میلی‌لیتر» (with real ZWNJ) now parses.
+- **Richer engine snapshot** (`agent_snapshot`): `ph_scenarios` (exact pH at
+  +0.5/+1/+2/+5/+10 mL and at equivalence), `remaining_to_equivalence_ml`,
+  `excess_species`, `suggested_next_ml`, top-level equivalence values.
+- **New deterministic agent actions** appended by the engine when relevant:
+  `predict_ph` (exact engine pH before/after a hypothetical addition),
+  `add_titrant` (actually performs the addition in the Virtual Lab via the
+  `scl-lab-preset` `addBaseMl` channel; direct `lab.addBase` fallback for
+  model-emitted actions without setup), `export_report` (downloads a real
+  Markdown report of the conversation + current experiment), `open_page`
+  (navigate to lab/materials/molecule/pubchem/history/reports/settings).
+  Merge dedupes predict/titrant by volume, preferring the engine's
+  exact-value variant.
+- **New engine method `lab.phAt`** (Python engine + browser LocalEngine) so
+  model-emitted `predict_ph` cards can compute the exact pH on demand.
+- **Prompt**: assistant is now instructed to act as an agent (never "I have
+  no access" — emit the action card), to use `prediction.ph_after` /
+  `ph_scenarios` for hypotheticals instead of refusing, to not write the
+  engine-owned sections itself, and to state each number/equation once.
+
+Verification: pytest 56 passed (9 new: ZWNJ delta parsing, exact scenarios,
+no repeated curve block, curve block appended once when omitted, exact
+prediction + predict/titrant actions for the «۲ میلی‌لیتر» question, real
+titrant action for imperative requests, equation line dedupe, export action);
+`tsc --noEmit` clean; `npm run build` OK. Browser E2E (Playwright, zero page
+errors, 11 checks): predict card shows engine pH 1.140; model-style predict
+card computes 1.070 via `lab.phAt` in the browser engine; export_report
+downloads a real `chemistry-report-*.md`; open_page navigates to Materials;
+add_titrant applies preset and lands in the Virtual Lab with 4.000 mL added,
+pH 1.140, burette 46.00 mL remaining (`v250_01`, `v250_02`).

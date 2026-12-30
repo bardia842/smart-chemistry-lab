@@ -1,4 +1,4 @@
-import { ArrowUp, Atom, Bot, Check, Copy, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Square, TestTubes, Trash2, TrendingUp, User } from "lucide-react";
+import { ArrowUp, Atom, Bot, Calculator, Check, Copy, Download, FlaskConical, MoreHorizontal, Pencil, Play, Plus, RefreshCw, RotateCcw, Square, TestTubes, Trash2, TrendingUp, User } from "lucide-react";
 import { Children, useCallback, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import * as echarts from "echarts";
 import { createPortal } from "react-dom";
@@ -132,6 +132,53 @@ function ActionChart({ action }: { action: SclAction }) {
   return <div className="scl-action-chart" ref={ref} />;
 }
 
+function PredictPhCard({ action }: { action: SclAction }) {
+  const { t } = useApp();
+  const [ph, setPh] = useState<number | null>(typeof action.ph_after === "number" ? action.ph_after : null);
+  const [busy, setBusy] = useState(false);
+  const compute = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      let vol = typeof action.volume_after_ml === "number" ? action.volume_after_ml : null;
+      if (vol === null) {
+        const st = await engineCall<{ state: LabState }>("lab.state");
+        vol = Number(st.state.added_ml ?? 0) + Number(action.extra_ml ?? 0);
+      }
+      const r = await engineCall<{ ph: number }>("lab.phAt", { volume_ml: vol });
+      setPh(r.ph);
+    } catch {
+      setPh(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const extra = typeof action.extra_ml === "number" ? action.extra_ml : null;
+  const after = typeof action.volume_after_ml === "number" ? action.volume_after_ml : null;
+  return (
+    <div className="scl-action-card">
+      <div className="scl-action-icon">
+        <Calculator size={18} />
+      </div>
+      <div className="scl-action-body">
+        <div className="scl-action-title">{t("پیش‌بینی دقیق pH با موتور شیمی", "Exact pH prediction by chemistry engine")}</div>
+        <div className="scl-action-desc">
+          {[extra !== null ? `+${extra} mL` : "", after !== null ? `→ ${after} mL` : ""].filter(Boolean).join(" ")}
+        </div>
+        {ph !== null ? (
+          <div style={{ fontSize: 20, fontWeight: 800, color: "var(--accent-strong)" }}>pH = {ph.toFixed(3)}</div>
+        ) : null}
+      </div>
+      {ph === null ? (
+        <Button variant="primary" size="sm" disabled={busy} onClick={() => void compute()}>
+          {busy ? t("در حال محاسبه…", "Computing…") : t("محاسبه با موتور", "Compute with engine")}
+        </Button>
+      ) : (
+        <Badge>{t("عدد دقیق موتور", "Exact engine value")}</Badge>
+      )}
+    </div>
+  );
+}
+
 function SclActionCard({ action, onAction }: { action: SclAction; onAction: (a: SclAction) => Promise<boolean> }) {
   const { t } = useApp();
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
@@ -144,6 +191,9 @@ function SclActionCard({ action, onAction }: { action: SclAction; onAction: (a: 
         <ActionChart action={action} />
       </div>
     );
+  }
+  if (action.type === "predict_ph") {
+    return <PredictPhCard action={action} />;
   }
   const acidName = String(((action.acid ?? {}) as { name?: unknown }).name ?? "");
   const baseName = String(((action.base ?? {}) as { name?: unknown }).name ?? "");
@@ -165,6 +215,29 @@ function SclActionCard({ action, onAction }: { action: SclAction; onAction: (a: 
       title: String(action.name || action.formula || t("مولکول", "Molecule")),
       desc: typeof action.cid === "number" ? `PubChem CID ${action.cid}` : "",
       button: t("نمایش در نمایشگر مولکولی", "Show in molecule viewer"),
+    },
+    add_titrant: {
+      icon: <Play size={18} />,
+      title: t("افزودن واقعی باز به آزمایش", "Add titrant to the experiment for real"),
+      desc: [
+        typeof action.volume_ml === "number" ? `+${action.volume_ml} mL` : "",
+        typeof action.ph_after === "number"
+          ? t(`pH پس از افزودن: ${Number(action.ph_after).toFixed(3)}`, `pH after adding: ${Number(action.ph_after).toFixed(3)}`)
+          : "",
+      ].filter(Boolean).join(" · "),
+      button: t("اجرا در آزمایشگاه مجازی", "Run in virtual lab"),
+    },
+    export_report: {
+      icon: <Download size={18} />,
+      title: t("گزارش گفتگو و آزمایش", "Conversation & experiment report"),
+      desc: t("فایل Markdown قابل دانلود", "Downloadable Markdown file"),
+      button: t("دانلود گزارش", "Download report"),
+    },
+    open_page: {
+      icon: <Play size={18} />,
+      title: t("باز کردن صفحه", "Open page"),
+      desc: String(action.page || ""),
+      button: t("باز کردن", "Open"),
     },
   };
   const item = meta[action.type];
@@ -540,6 +613,89 @@ export function AssistantPage() {
           setPage("lab");
           return true;
         }
+        if (action.type === "add_titrant") {
+          const acid = (action.acid ?? {}) as { name?: unknown; formula?: unknown; concentration?: unknown; volume_ml?: unknown };
+          const base = (action.base ?? {}) as { name?: unknown; formula?: unknown; concentration?: unknown };
+          const target = typeof action.target_volume_ml === "number" ? action.target_volume_ml : null;
+          if (target !== null && typeof acid.name === "string" && acid.name && typeof base.name === "string" && base.name) {
+            const acidId = await findOrCreateMaterial(acid, true);
+            const baseId = await findOrCreateMaterial(base, false);
+            if (acidId === null || baseId === null) {
+              pushToast(t("یافتن مواد آزمایش ناموفق بود", "Could not resolve experiment materials"), undefined, "error");
+              return false;
+            }
+            window.localStorage.setItem(
+              "scl-lab-preset",
+              JSON.stringify({
+                acidId,
+                baseId,
+                acidConc: typeof acid.concentration === "number" ? acid.concentration : 0.1,
+                acidVol: typeof acid.volume_ml === "number" ? acid.volume_ml : 25,
+                baseConc: typeof base.concentration === "number" ? base.concentration : 0.1,
+                indicator: typeof action.indicator === "string" ? action.indicator : "universal",
+                addBaseMl: target,
+              }),
+            );
+            setPage("lab");
+            return true;
+          }
+          const vol = Number(action.volume_ml ?? 0);
+          if (!vol) return false;
+          await engineCall("lab.addBase", { volume_ml: vol });
+          pushToast(t("باز به آزمایش افزوده شد", "Titrant added to experiment"));
+          setPage("lab");
+          return true;
+        }
+        if (action.type === "open_page") {
+          const allowed = ["lab", "materials", "molecule", "pubchem", "history", "reports", "settings", "dashboard"] as const;
+          const page = String(action.page || "");
+          if ((allowed as readonly string[]).includes(page)) {
+            setPage(page as (typeof allowed)[number]);
+            return true;
+          }
+          return false;
+        }
+        if (action.type === "export_report") {
+          const lines: string[] = [
+            "# Smart Chemistry Lab — گزارش دستیار و آزمایش",
+            "",
+            `تاریخ: ${new Date().toISOString()}`,
+            "",
+          ];
+          try {
+            const data = await engineCall<{ state: LabState }>("lab.state");
+            const s = data.state;
+            lines.push(
+              "## آزمایش فعلی",
+              "",
+              `- اسید: ${s.acid_name} | باز: ${s.base_name}`,
+              `- حجم باز افزوده‌شده: ${s.added_ml} mL`,
+              `- pH فعلی موتور: ${s.ph.toFixed(3)}`,
+              `- حجم هم‌ارزی: ${s.equivalence_ml.toFixed(3)} mL`,
+              "",
+            );
+          } catch {
+            /* lab state is optional in the report */
+          }
+          const msgs = activeSession ? (messagesBySession[activeSession.id] ?? []) : [];
+          lines.push("## گفتگو", "");
+          for (const m of msgs) {
+            const clean = m.content.replace(/```scl-actions[\s\S]*?```/g, "").trim();
+            lines.push(`### ${m.role === "user" ? "کاربر" : "دستیار"} · ${m.time}`, "", clean, "");
+          }
+          const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `chemistry-report-${new Date().toISOString().slice(0, 10)}.md`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          pushToast(t("گزارش دانلود شد", "Report downloaded"));
+          return true;
+        }
+        if (action.type === "predict_ph") return true;
         if (action.type === "chart") return true;
         return false;
       } catch (err) {
@@ -547,7 +703,7 @@ export function AssistantPage() {
         return false;
       }
     },
-    [pushToast, setPage, t],
+    [activeSession, messagesBySession, pushToast, setPage, t],
   );
 
   const retry = useCallback(

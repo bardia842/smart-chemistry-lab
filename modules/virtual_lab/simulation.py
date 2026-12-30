@@ -127,12 +127,26 @@ def indicator_color(ph: float, indicator: str = "universal") -> str:
 
 
 
+def _normalize_question_text(text: str) -> str:
+    """Make Persian questions regex-friendly.
+
+    The zero-width non-joiner (نیم‌فاصله, U+200C) is NOT matched by the whitespace pattern,
+    so a «میلی‌لیتر» amount used to slip past the delta parser and the assistant
+    answered "exact pH unavailable" for the most common question shape.
+    Normalize ZWNJ to a space and Arabic-script variants to Persian.
+    """
+    text = text.replace("\u200c", " ").replace("\u0640", "")
+    text = text.translate(str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه"}))
+    text = text.replace("٫", ".").replace("٬", "")
+    return text
+
+
 def parse_delta_ml(question) -> float | None:
     if not question:
         return None
     text = str(question)
     digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-    text = text.translate(digit_map)
+    text = _normalize_question_text(text.translate(digit_map))
     word_numbers = {
         "یک": "1",
         "دو": "2",
@@ -158,7 +172,7 @@ def parse_delta_ml(question) -> float | None:
     for word, digit in word_numbers.items():
         text = re.sub(rf"\b{re.escape(word)}\b|(?<=\s){re.escape(word)}(?=\s)", digit, text)
     lowered = text.lower()
-    match = re.search(r"(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|ml)", lowered)
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|میلیلیتر|ml\b)", lowered)
     if not match:
         match = re.search(r"(?:add|اضافه|بیشتر)\s*(\d+(?:\.\d+)?)", lowered)
     if not match:
@@ -312,12 +326,48 @@ class LabSimulation:
                 "ph_after": float(self.ph_at(after_ml)),
                 "equivalence_ml": float(self.equivalence_ml),
             }
+        # Exact engine scenarios for the most-asked hypotheticals ("اگر ۲
+        # میلی‌لیتر بیشتر اضافه کنم…؟") so the model never has to guess or
+        # refuse: pH values are computed by the chemistry engine itself.
+        remaining = max(0.0, float(self.equivalence_ml) - float(self.added_ml))
+        scenarios = []
+        for extra in (0.5, 1.0, 2.0, 5.0, 10.0):
+            vol = float(self.added_ml) + extra
+            scenarios.append({
+                "extra_ml": extra,
+                "volume_ml": vol,
+                "ph": float(self.ph_at(vol)),
+            })
+        if remaining > 0 and all(abs(s["extra_ml"] - remaining) > 1e-9 for s in scenarios):
+            scenarios.append({
+                "extra_ml": round(remaining, 4),
+                "volume_ml": float(self.equivalence_ml),
+                "ph": float(self.ph_at(float(self.equivalence_ml))),
+            })
+        if remaining >= 5:
+            suggested_next = 2.0
+        elif remaining >= 2:
+            suggested_next = 1.0
+        elif remaining >= 0.5:
+            suggested_next = 0.5
+        else:
+            suggested_next = round(remaining, 4)
         return {
             "experiment": self.experiment_context(),
             "measured_points_recent": list(self.measurements[-20:]),
             "curve_sample": [[round(float(v), 4), round(float(ph), 4)] for v, ph in points[::10]],
             "max_slope": max_slope_point(points),
             "prediction": prediction,
+            "ph_scenarios": scenarios,
+            "equivalence_ml": float(self.equivalence_ml),
+            "equivalence_ph": float(self.equivalence_ph()),
+            "remaining_to_equivalence_ml": round(remaining, 4),
+            "excess_species": (
+                "acid" if float(self.added_ml) < float(self.equivalence_ml) - 1e-9
+                else "base" if float(self.added_ml) > float(self.equivalence_ml) + 1e-9
+                else "none"
+            ),
+            "suggested_next_ml": suggested_next,
         }
 
     @property
