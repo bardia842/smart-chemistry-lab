@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../services/chat_store.dart';
@@ -287,8 +287,8 @@ class _AssistantPageState extends State<AssistantPage> {
       width: 288,
       decoration: BoxDecoration(
         color: theme.resources.layerFillColorDefault,
-        border: Border(
-          inlineEnd: BorderSide(color: theme.resources.dividerStrokeColorDefault),
+        border: BorderDirectional(
+          end: BorderSide(color: theme.resources.dividerStrokeColorDefault),
         ),
       ),
       child: Column(
@@ -768,7 +768,7 @@ class _AssistantPageState extends State<AssistantPage> {
                                   message: tr(fa, 'پرسش‌های آماده', 'Quick prompts'),
                                   child: IconButton(
                                     icon: const Icon(FluentIcons.add, size: 17),
-                                    onPressed: () => _plusFlyout.showPopup(
+                                    onPressed: () => _plusFlyout.showFlyout(
                                       builder: (context) => MenuFlyout(
                                         items: [
                                           for (final prompt in [

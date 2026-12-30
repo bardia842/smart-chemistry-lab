@@ -1,7 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../app_state.dart';
 import '../pages/assistant_page.dart';
@@ -164,7 +164,6 @@ class _AppShellState extends State<AppShell> {
     final fa = widget.appState.fa;
     final dark = theme.brightness == Brightness.dark;
     final items = _items;
-    final isWindowsLike = true; // caption controls are part of the Fluent shell
 
     return NavigationView(
       titleBar: TitleBar(
@@ -214,7 +213,7 @@ class _AppShellState extends State<AppShell> {
           children: [
             Tooltip(
               message: tr(fa, 'تغییر زبان', 'Switch language'),
-              child: TextButton(
+              child: Button(
                 onPressed: () => widget.appState.setFa(!fa),
                 child: Text(fa ? 'EN' : 'fa'),
               ),
@@ -230,7 +229,7 @@ class _AppShellState extends State<AppShell> {
             const SizedBox(width: 8),
           ],
         ),
-        captionControls: isWindowsLike ? const WindowButtons() : null,
+        captionControls: const _WindowCaptionButtons(),
         onDragStarted: () => windowManager.startDragging(),
       ),
       pane: NavigationPane(
@@ -273,6 +272,83 @@ class _AppShellState extends State<AppShell> {
           children: pages,
         );
       },
+    );
+  }
+}
+
+/// Native-style caption controls (minimize / maximize-restore / close)
+/// drawn by the app next to the borderless Fluent title bar.
+class _WindowCaptionButtons extends StatefulWidget {
+  const _WindowCaptionButtons();
+
+  @override
+  State<_WindowCaptionButtons> createState() => _WindowCaptionButtonsState();
+}
+
+class _WindowCaptionButtonsState extends State<_WindowCaptionButtons>
+    with WindowListener {
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final m = await windowManager.isMaximized();
+    if (mounted) setState(() => _maximized = m);
+  }
+
+  @override
+  void onWindowMaximize() => setState(() => _maximized = true);
+
+  @override
+  void onWindowUnmaximize() => setState(() => _maximized = false);
+
+  @override
+  void onWindowClose() {
+    // setPreventClose(true) routes close requests here; destroy for real.
+    windowManager.destroy();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          icon: const Icon(FluentIcons.chrome_minimize, size: 14),
+          onPressed: () => windowManager.minimize(),
+        ),
+        IconButton(
+          icon: Icon(
+            _maximized
+                ? FluentIcons.chrome_restore
+                : FluentIcons.chrome_full_screen,
+            size: 13,
+          ),
+          onPressed: () async {
+            if (_maximized) {
+              await windowManager.unmaximize();
+            } else {
+              await windowManager.maximize();
+            }
+            _refresh();
+          },
+        ),
+        IconButton(
+          icon: const Icon(FluentIcons.chrome_close, size: 14),
+          onPressed: () => windowManager.close(),
+        ),
+      ],
     );
   }
 }

@@ -129,51 +129,42 @@ class _SettingsPageState extends State<SettingsPage> {
       header: PageHeader(title: Text(tr(fa, 'تنظیمات', 'Settings'))),
       children: [
         _sectionTitle(tr(fa, 'ظاهر', 'Appearance')),
-        Wrap(
-          spacing: 16,
-          children: [
-            RadioButton(
-              content: Text(tr(fa, 'روشن', 'Light')),
-              checked: mode == ThemeMode.light,
-              onChanged: (v) {
-                if (v == true) widget.appState.setThemeMode(ThemeMode.light);
-              },
-            ),
-            RadioButton(
-              content: Text(tr(fa, 'تیره', 'Dark')),
-              checked: mode == ThemeMode.dark,
-              onChanged: (v) {
-                if (v == true) widget.appState.setThemeMode(ThemeMode.dark);
-              },
-            ),
-            RadioButton(
-              content: Text(tr(fa, 'سیستم', 'System')),
-              checked: mode == ThemeMode.system,
-              onChanged: (v) {
-                if (v == true) widget.appState.setThemeMode(ThemeMode.system);
-              },
-            ),
-          ],
+        RadioGroup<ThemeMode>(
+          groupValue: mode,
+          onChanged: (v) {
+            if (v != null) widget.appState.setThemeMode(v);
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioButton<ThemeMode>(
+                value: ThemeMode.light,
+                content: Text(tr(fa, 'روشن', 'Light')),
+              ),
+              RadioButton<ThemeMode>(
+                value: ThemeMode.dark,
+                content: Text(tr(fa, 'تیره', 'Dark')),
+              ),
+              RadioButton<ThemeMode>(
+                value: ThemeMode.system,
+                content: Text(tr(fa, 'سیستم', 'System')),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 16,
-          children: [
-            RadioButton(
-              content: const Text('فارسی'),
-              checked: fa,
-              onChanged: (v) {
-                if (v == true) widget.appState.setFa(true);
-              },
-            ),
-            RadioButton(
-              content: const Text('English'),
-              checked: !fa,
-              onChanged: (v) {
-                if (v == true) widget.appState.setFa(false);
-              },
-            ),
-          ],
+        RadioGroup<bool>(
+          groupValue: fa,
+          onChanged: (v) {
+            if (v != null) widget.appState.setFa(v);
+          },
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioButton<bool>(value: true, content: Text('فارسی')),
+              RadioButton<bool>(value: false, content: Text('English')),
+            ],
+          ),
         ),
         const SizedBox(height: 22),
         _sectionTitle(tr(fa, 'موتور علمی (Python)', 'Science engine (Python)')),
@@ -216,24 +207,18 @@ class _SettingsPageState extends State<SettingsPage> {
           tr(fa, 'حالت', 'Mode'),
           style: TextStyle(color: theme.resources.textFillColorSecondary),
         ),
-        Wrap(
-          spacing: 16,
-          children: [
-            RadioButton(
-              content: const Text('auto'),
-              checked: _mode == 'auto',
-              onChanged: (v) {
-                if (v == true) setState(() => _mode = 'auto');
-              },
-            ),
-            RadioButton(
-              content: const Text('direct'),
-              checked: _mode == 'direct',
-              onChanged: (v) {
-                if (v == true) setState(() => _mode = 'direct');
-              },
-            ),
-          ],
+        RadioGroup<String>(
+          groupValue: _mode,
+          onChanged: (v) {
+            if (v != null) setState(() => _mode = v);
+          },
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioButton<String>(value: 'auto', content: Text('auto')),
+              RadioButton<String>(value: 'direct', content: Text('direct')),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         _field(tr(fa, 'نشانی API', 'API URL'), _urlController, 'https://…/v1/chat/completions'),

@@ -100,23 +100,23 @@ class _ReportsPageState extends State<ReportsPage> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 16,
-          children: [
-            for (final k in ['json', 'csv', 'excel'])
-              RadioButton(
-                content: Text(k.toUpperCase()),
-                checked: _kind == k,
-                onChanged: (v) {
-                  if (v == true) {
-                    setState(() {
-                      _kind = k;
-                      _pathController.text = _defaultPath(k);
-                    });
-                  }
-                },
-              ),
-          ],
+        RadioGroup<String>(
+          groupValue: _kind,
+          onChanged: (v) {
+            if (v != null) {
+              setState(() {
+                _kind = v;
+                _pathController.text = _defaultPath(v);
+              });
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final k in ['json', 'csv', 'excel'])
+                RadioButton<String>(value: k, content: Text(k.toUpperCase())),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Text(

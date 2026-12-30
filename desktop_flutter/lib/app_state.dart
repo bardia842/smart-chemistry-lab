@@ -7,6 +7,8 @@ import 'services/app_data.dart';
 
 /// Persisted AI settings (re-applied to the engine process on startup).
 class AiSettings {
+  AiSettings();
+
   String mode = 'auto'; // auto | direct (mirrors the Python engine)
   String url = '';
   String model = '';
