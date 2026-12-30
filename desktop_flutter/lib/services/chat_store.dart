@@ -81,12 +81,17 @@ class ChatStore extends ChangeNotifier {
 
   File get _file => File('${appDataDir().path}/assistant_chats.json');
 
-  Future<void> load() async {
+  Future<void> load() async => loadSync();
+
+  /// Synchronous read: the store file is a small JSON document, and a
+  /// sync load makes the assistant ready on the first frame (also keeps
+  /// widget/golden tests deterministic under the fake-async clock).
+  void loadSync() {
     if (_loaded) return;
     _loaded = true;
     try {
-      if (await _file.exists()) {
-        final j = jsonDecode(await _file.readAsString()) as Map<String, dynamic>;
+      if (_file.existsSync()) {
+        final j = jsonDecode(_file.readAsStringSync()) as Map<String, dynamic>;
         final list = (j['sessions'] as List?) ?? const [];
         sessions = [
           for (final e in list)

@@ -578,7 +578,13 @@ class _AssistantPageState extends State<AssistantPage> {
                         children: [
                           const Icon(LucideIcons.flaskConical, size: 14),
                           const SizedBox(width: 6),
-                          Flexible(child: Text(s)),
+                          Flexible(
+                            child: Text(
+                              s,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ],
                       ),
                     ),

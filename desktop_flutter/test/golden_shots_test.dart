@@ -4,6 +4,8 @@
 // Writes PNGs to test/goldens/ (also enforced in CI via flutter test).
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,16 +104,36 @@ Widget _harness(Brightness brightness) {
       accentColor: _accent,
       fontFamily: 'Vazirmatn',
     ),
-    home: Directionality(
-      textDirection: TextDirection.rtl,
-      child: AssistantPage(
-        bridge: _FakeBridge(),
-        fa: true,
-        goToSettings: () {},
-        goToLab: () {},
+    home: Builder(
+      builder: (context) => Container(
+        color: FluentTheme.of(context).resources.solidBackgroundFillColorBase,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AssistantPage(
+            bridge: _FakeBridge(),
+            fa: true,
+            goToSettings: () {},
+            goToLab: () {},
+          ),
+        ),
       ),
     ),
   );
+}
+
+/// In widget tests, pubspec fonts are NOT auto-loaded — without this the
+/// golden renders Persian text as tofu boxes. Load the bundled TTFs.
+Future<void> _loadFonts() async {
+  Future<ByteData> bytes(String path) async =>
+      ByteData.view(File(path).readAsBytesSync().buffer);
+
+  final loader = ui.FontLoader('Vazirmatn')
+    ..addFont(bytes('assets/fonts/Vazirmatn-Regular.ttf'));
+  await loader.load();
+
+  final bold = ui.FontLoader('Vazirmatn')
+    ..addFont(bytes('assets/fonts/Vazirmatn-Bold.ttf'));
+  await bold.load();
 }
 
 Future<void> _pump(WidgetTester tester, Brightness b) async {
@@ -128,6 +150,8 @@ Future<void> _pump(WidgetTester tester, Brightness b) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(_loadFonts);
 
   testWidgets('assistant dark with messages', (tester) async {
     await _writeStore(tester, _seedData());
