@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+// Legacy window_manager API is used deliberately (see docs/FLUTTER_DESKTOP_COMPONENTS.md).
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
