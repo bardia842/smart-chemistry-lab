@@ -285,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.5.0", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.5.1", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {
@@ -444,6 +444,19 @@ class LocalEngine {
       }
       case "history.saveCurrent": {
         const points = this.measurements.map((m) => [m.volume_ml, m.ph] as [number, number]);
+        const signature = (r: { name?: unknown; context?: unknown; points?: unknown }) =>
+          JSON.stringify({
+            name: r.name,
+            context: r.context,
+            points: ((r.points as [number, number][] | undefined) ?? []).map(([v, p]) => [Number(Number(v).toFixed(4)), Number(Number(p).toFixed(6))]),
+          });
+        const candidate = {
+          name: String(params.name ?? "Untitled experiment"),
+          context: this.context(),
+          points,
+        };
+        const dup = this.experiments().find((e) => signature(e) === signature(candidate));
+        if (dup) return { id: dup.id };
         const record = {
           id: Date.now(),
           name: String(params.name ?? "Untitled experiment"),
@@ -575,6 +588,26 @@ function withAiParams(method: string, params: Record<string, unknown>): Record<s
   return params;
 }
 
+function parseVolumesLocal(question: string): { kind: "delta" | "target"; value: number } | null {
+  let text = question.replace(/\u200c/g, " ").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+  const digitMap: Record<string, string> = {
+    "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+    "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+  };
+  text = text.replace(/[۰-۹٠-٩]/g, (d) => digitMap[d] ?? d);
+  const words: Record<string, string> = {
+    "یک": "1", "دو": "2", "سه": "3", "چهار": "4", "پنج": "5", "شش": "6", "هفت": "7", "هشت": "8", "نه": "9", "ده": "10",
+    one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  };
+  for (const [w, d] of Object.entries(words)) {
+    text = text.replace(new RegExp(`(?<=^|\\s)${w}(?=\\s|$)`, "g"), d);
+  }
+  const target = text.match(/(?:به|تا)\s*(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|میلیلیتر|ml\b)/i);
+  if (target && /(برس|برسان|رسید|برسه)/.test(text)) return { kind: "target", value: Number(target[1]) };
+  const m = text.match(/(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|میلیلیتر|ml\b)/i) ?? text.match(/(?:add|اضافه|بیشتر)\s*(\d+(?:\.\d+)?)/i);
+  return m ? { kind: "delta", value: Number(m[1]) } : null;
+}
+
 async function appendLocalAiExtras(method: string, params: Record<string, unknown>, result: unknown): Promise<void> {
   if (method !== "ai.ask") return;
   const activeMolecule = (params as { active_molecule?: { cid?: number | null; formula?: string; title?: string } }).active_molecule;
@@ -598,6 +631,34 @@ async function appendLocalAiExtras(method: string, params: Record<string, unknow
     } catch {
       /* PubChem unavailable in browser mode */
     }
+  }
+  // Exact engine prediction for hypothetical volume changes (browser parity
+  // with the Python engine's prediction section + predict/titrant actions).
+  let predictionCtx: { extra_ml: number; volume_before_ml: number; volume_after_ml: number; ph_before: number; ph_after: number; equivalence_ml: number } | null = null;
+  try {
+    const parsedVol = parseVolumesLocal(questionText);
+    if (parsedVol && typeof target.markdown === "string") {
+      const st = (await localEngine.call("lab.state", {})) as { state: { added_ml: number; ph: number; equivalence_ml: number } };
+      const before = Number(st.state.added_ml ?? 0);
+      const after = parsedVol.kind === "target" ? parsedVol.value : Math.max(0, before + parsedVol.value);
+      const r = (await localEngine.call("lab.phAt", { volume_ml: after })) as { ph: number };
+      predictionCtx = {
+        extra_ml: after - before,
+        volume_before_ml: before,
+        volume_after_ml: after,
+        ph_before: Number(st.state.ph),
+        ph_after: r.ph,
+        equivalence_ml: Number(st.state.equivalence_ml),
+      };
+      if (!target.markdown.includes("پیش‌بینی موتور") && !/engine prediction/i.test(target.markdown)) {
+        const fa = /[\u0600-\u06FF]/.test(questionText);
+        target.markdown += fa
+          ? `\n\n## پیش‌بینی موتور علمی\n\n- حجم افزوده فعلی: **${before.toFixed(3)} mL**\n- حجم پس از تغییر: **${after.toFixed(3)} mL**\n- pH فعلی: **${predictionCtx.ph_before.toFixed(3)}**\n- pH پیش‌بینی‌شده: **${r.ph.toFixed(3)}**`
+          : `\n\n## Engine prediction\n\n- Current added volume: **${before.toFixed(3)} mL**\n- Volume after change: **${after.toFixed(3)} mL**\n- Current pH: **${predictionCtx.ph_before.toFixed(3)}**\n- Predicted pH: **${r.ph.toFixed(3)}**`;
+      }
+    }
+  } catch {
+    /* prediction is optional garnish in browser extras */
   }
   if (typeof target.markdown !== "string" || target.markdown.includes("scl-actions")) return;
   const loose = (props ?? {}) as unknown as Record<string, unknown>;
@@ -653,6 +714,34 @@ async function appendLocalAiExtras(method: string, params: Record<string, unknow
     }
   } catch {
     /* local curve unavailable */
+  }
+  if (predictionCtx) {
+    actions.push({
+      type: "predict_ph",
+      extra_ml: predictionCtx.extra_ml,
+      volume_before_ml: predictionCtx.volume_before_ml,
+      volume_after_ml: predictionCtx.volume_after_ml,
+      ph_before: predictionCtx.ph_before,
+      ph_after: predictionCtx.ph_after,
+      equivalence_ml: predictionCtx.equivalence_ml,
+    });
+    try {
+      const ctx2 = localEngine.context();
+      if (ctx2.acid_name && ctx2.base_name) {
+        actions.push({
+          type: "add_titrant",
+          volume_ml: predictionCtx.extra_ml,
+          target_volume_ml: predictionCtx.volume_after_ml,
+          ph_after: predictionCtx.ph_after,
+          equivalence_ml: predictionCtx.equivalence_ml,
+          acid: { name: ctx2.acid_name, concentration: ctx2.acid_concentration, volume_ml: ctx2.acid_volume_ml },
+          base: { name: ctx2.base_name, concentration: ctx2.base_concentration },
+          indicator: ctx2.indicator,
+        });
+      }
+    } catch {
+      /* titrant card is optional */
+    }
   }
   if (actions.length) {
     target.markdown += `\n\n\`\`\`scl-actions\n${JSON.stringify(actions)}\n\`\`\``;

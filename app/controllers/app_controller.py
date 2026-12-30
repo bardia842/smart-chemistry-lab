@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from database.database_manager import DatabaseManager
@@ -23,7 +24,7 @@ class AppController:
             database_manager=self.db,
         )
         self.simulation = LabSimulation()
-        self.project_id = self.db.create_project("آزمایش خنثی‌سازی اسید و باز")
+        self.project_id = self.db.create_project("آزمایش خنثی‌سازی اسید و باز", meta={"type": "session"})
         self.session_id = self.context_manager.create_session("آزمایش خنثی‌سازی اسید و باز")
         self.current_chemical = None
         self.current_molecule = None
@@ -204,15 +205,37 @@ class AppController:
         return experiment_record(context, self.titration_points(), extra=extra)
 
     def save_experiment(self, name: str = None):
-        """Persist the current run as a project with its measurements."""
+        """Persist the current run as a project with its measurements.
+
+        Identical re-saves (double click, repeated seed, chat-triggered
+        saves of the unchanged experiment) return the existing row instead
+        of spamming the history with duplicates.
+        """
         context = self.experiment_context()
         title = name or f"{context.get('acid_name', 'اسید')} + {context.get('base_name', 'باز')}"
+        points = [[round(float(v), 4), round(float(p), 6)] for v, p in self.measured_points()]
+
+        def _norm_points(raw):
+            try:
+                return [[round(float(v), 4), round(float(p), 6)] for v, p in (raw or [])]
+            except (TypeError, ValueError):
+                return None
+
+        for existing in self.list_experiments():
+            if existing.get("name") != title:
+                continue
+            try:
+                meta = json.loads(existing.get("meta") or "{}")
+            except (TypeError, ValueError):
+                continue
+            if meta.get("context") == context and _norm_points(meta.get("points")) == points:
+                return int(existing["id"])
         project_id = self.db.create_project(
             title,
             meta={
                 "type": "experiment",
                 "context": context,
-                "points": [[v, p] for v, p in self.measured_points()],
+                "points": points,
             },
         )
         return project_id

@@ -372,3 +372,68 @@ card computes 1.070 via `lab.phAt` in the browser engine; export_report
 downloads a real `chemistry-report-*.md`; open_page navigates to Materials;
 add_titrant applies preset and lands in the Virtual Lab with 4.000 mL added,
 pH 1.140, burette 46.00 mL remaining (`v250_01`, `v250_02`).
+
+## 12) v2.5.1 — full bug-fix pass: light-mode palette, history spam, absolute-volume parsing, table/code visuals
+
+Critical bugs found by audit (static CSS-var analysis + 9-page light/dark
+visual QA + numeric lab checks) and fixed:
+
+1. **Light mode kept a dark assistant page.** `.chat-claude` defined its
+   warm-charcoal palette unconditionally, so in light theme the whole chat
+   stayed dark. All hard-coded rgba/hex values in the chat scope (hover,
+   chips, clay link/code/danger text, code-block bg, menus, ring border)
+   were converted to `--claude-*` variables with dark defaults, and a
+   `[data-theme="light"] .chat-claude` palette (canvas #fbfaf7, sidebar
+   #f4f2ec, composer #ffffff, clay #bc5a35, light code text on the dark
+   code block, softer shadows) was added. Dark values unchanged.
+2. **`--muted` was never defined** (used in 5 rules; the theme variable is
+   `--text-muted`) — muted labels rendered at full text colour in both
+   themes. Replaced everywhere.
+3. **History spam (two sources).** (a) `list_projects` treated rows with
+   no `type` as experiments (`meta.get("type", "experiment")`), so the
+   startup session project created on every engine launch appeared in
+   History as an empty entry — now a strict type match, and the startup
+   project is tagged `type: "session"`. (b) `save_experiment` always
+   inserted a new row — identical re-saves (double click, repeated seed)
+   now return the existing id (Python engine and browser LocalEngine).
+   Chat messages never create experiments (regression-tested).
+4. **Absolute volume misread as delta.** «حجم باز را به ۱۰ میلی‌لیتر
+   برسان» was interpreted as current+10. New `parse_target_volume_ml`
+   (Python + TS) detects reach/target phrasing; `prediction.absolute`
+   carries extra = target − current with the exact pH at the target.
+5. **Non-consecutive repeated paragraphs** in model answers survived the
+   line dedupe — `_dedupe_repeated_lines` now also drops whole repeated
+   paragraphs anywhere in the answer.
+6. **Browser-mode hypotheticals had no engine prediction.** LocalEngine
+   extras now append the exact «پیش‌بینی موتور علمی» section (via
+   `lab.phAt`) plus `predict_ph`/`add_titrant` actions for both delta and
+   absolute phrasing, matching the Python engine.
+7. **Raw PubChem errors** («PubChem HTTP 503») are now friendly bilingual
+   fa/en messages for 404/429/503 (JSON and SDF paths).
+8. **Chat table stretched to full bubble width**, appearing as an extra
+   empty column — now `width: fit-content` (measured 240px vs 244px bubble).
+9. **Copy button covered the first code line** — chat `pre` gets 42px top
+   padding for the copy/language-chip row.
+10. **`.mol-card-formula` (#34d399)** was unreadable on light backgrounds —
+    light override #0f766e.
+
+Lab precision audit (no numeric bugs found): strong/strong curve matches
+analytic values (pH 1.3680 @10 mL, 11.9586 @30 mL, 7.0000 @equivalence);
+weak-acid initial pH 2.8814 and equivalence (salt hydrolysis) 8.728;
+strong/weak-base equivalence 5.278; diprotic H₂SO₄ pH 0.9592 @0,
+1.7163 @first equivalence; 50 °C neutrality 6.6219 — all physically
+correct. Burette correctly caps dispensed volume.
+
+Known harmless: the `THREE.Clock deprecated` console warning originates
+inside three/react-three-fiber internals (no Clock usage in src) —
+console-only, no visual effect.
+
+Verification: pytest 61 passed (5 new: absolute-target parsing/snapshot,
+paragraph dedupe, save dedupe, chat-creates-no-history); `tsc --noEmit`
+clean; `npm run build` OK. Playwright E2E: computed chat panel background
+is exactly rgb(251,250,247) in light and rgb(38,38,36) in dark; browser
+hypothetical question returns the prediction section with pH 1.070 and a
+predict card; history count unchanged (0→0) after sending chat messages;
+zero page errors (`v251_light_assistant`, `v251_dark_assistant`,
+`v251_browser_prediction`, `v251_table_code_fix`). All 9 pages were also
+screenshot-audited in light mode.

@@ -45,7 +45,7 @@ from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec, _normalize_question_text, parse_delta_ml
 from modules.ai_assistant.assistant import extract_scl_actions
 
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +68,17 @@ def _dedupe_repeated_lines(markdown: str) -> str:
         out.append(line)
         if n:
             prev = n
-    return "\n".join(out)
+    # Second pass: drop a whole paragraph repeated anywhere in the answer
+    # (models love restating the curve-analysis block at top and bottom).
+    seen = set()
+    paragraphs = []
+    for para in "\n".join(out).split("\n\n"):
+        key = norm(para)
+        if len(key) >= 25 and key in seen:
+            continue
+        seen.add(key)
+        paragraphs.append(para)
+    return "\n\n".join(paragraphs)
 
 
 def context_summary(context: dict) -> str:

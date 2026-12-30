@@ -71,3 +71,24 @@ def test_agent_snapshot_scenario_reaches_equivalence_exactly():
     snapshot = simulation.agent_snapshot("وضعیت را بگو")
     eq = [s for s in snapshot["ph_scenarios"] if abs(s["volume_ml"] - simulation.equivalence_ml) < 1e-9]
     assert eq and abs(eq[0]["ph"] - 7.0) < 0.05
+
+
+def test_parse_target_volume_ml_absolute_phrasing():
+    from modules.virtual_lab.simulation import parse_target_volume_ml
+
+    assert parse_target_volume_ml("حجم باز را به ۱۰ میلی‌لیتر برسان") == 10.0
+    assert parse_target_volume_ml("باز را به 5 ml برسان") == 5.0
+    # delta phrasing without a reach verb is not an absolute target
+    assert parse_target_volume_ml("اگر ۲ میلی‌لیتر بیشتر اضافه کنم؟") is None
+    assert parse_target_volume_ml("وضعیت آزمایش را توضیح بده") is None
+
+
+def test_agent_snapshot_absolute_target_prediction():
+    simulation = make_simulation()
+    simulation.add_base(2.0)
+    snapshot = simulation.agent_snapshot("حجم باز را به ۱۰ میلی‌لیتر برسان")
+    prediction = snapshot["prediction"]
+    assert prediction["absolute"] is True
+    assert prediction["volume_after_ml"] == 10.0
+    assert prediction["extra_ml"] == 8.0
+    assert abs(prediction["ph_after"] - simulation.ph_at(10.0)) < 1e-9

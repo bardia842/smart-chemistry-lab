@@ -274,7 +274,11 @@ class DatabaseManager:
                     meta = json.loads(project.get("meta") or "{}")
                 except (TypeError, ValueError):
                     meta = {}
-                if meta.get("type", "experiment") == project_type:
+                # Strict match: rows without an explicit type (e.g. the
+                # startup session project) are NOT experiments — defaulting
+                # them to "experiment" spammed the history with one empty
+                # entry per engine launch.
+                if meta.get("type") == project_type:
                     filtered.append(project)
             return filtered
         return projects

@@ -54,7 +54,12 @@ function encodeIdentifier(value: string, inputType: string): { segment: string; 
 
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`PubChem HTTP ${response.status}`);
+  if (!response.ok) {
+    if (response.status === 404) throw new Error("PubChem: نتیجه‌ای یافت نشد (404) / No results found (404)");
+    if (response.status === 429 || response.status === 503)
+      throw new Error(`PubChem موقتاً در دسترس نیست (HTTP ${response.status})؛ چند ثانیه دیگر دوباره تلاش کنید / temporarily unavailable — retry in a few seconds`);
+    throw new Error(`PubChem HTTP ${response.status}`);
+  }
   return response.json();
 }
 
@@ -138,7 +143,11 @@ export async function fetchPubChemSdf(identifier: string, inputType = "cid", rec
   const enc = encodeIdentifier(identifier, inputType);
   const value = enc.segment === "name" ? enc.value : encodeURIComponent(enc.value);
   const response = await fetch(`${base}/compound/${enc.segment}/${value}/SDF?record_type=${recordType}`);
-  if (!response.ok) throw new Error(`PubChem SDF HTTP ${response.status}`);
+  if (!response.ok) {
+    if (response.status === 429 || response.status === 503)
+      throw new Error(`PubChem موقتاً در دسترس نیست (HTTP ${response.status})؛ چند ثانیه دیگر دوباره تلاش کنید / temporarily unavailable — retry in a few seconds`);
+    throw new Error(`PubChem SDF HTTP ${response.status}`);
+  }
   return response.text();
 }
 

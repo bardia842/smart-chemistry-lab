@@ -184,6 +184,31 @@ def parse_delta_ml(question) -> float | None:
     return value
 
 
+def parse_target_volume_ml(question) -> float | None:
+    """Absolute target phrasing: «حجم باز را به ۱۰ میلی‌لیتر برسان».
+
+    Without this, the number is misread as a delta (current + 10) and the
+    predicted pH is wrong whenever some titrant was already added.
+    """
+    if not question:
+        return None
+    text = str(question)
+    digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    text = _normalize_question_text(text.translate(digit_map))
+    word_numbers = {"یک": "1", "دو": "2", "سه": "3", "چهار": "4", "پنج": "5",
+                    "شش": "6", "هفت": "7", "هشت": "8", "نه": "9", "ده": "10"}
+    for word, digit in word_numbers.items():
+        text = re.sub(rf"(?<=\s){re.escape(word)}(?=\s)", digit, text)
+    lowered = text.lower()
+    reach_words = ("برس", "برسان", "رسید", "برسه", "reach", "bring")
+    if not any(w in lowered for w in reach_words):
+        return None
+    match = re.search(r"(?:به|تا)\s*(\d+(?:\.\d+)?)\s*(?:میلی\s*لیتر|میلیلیتر|ml\b)", lowered)
+    if not match:
+        return None
+    return float(match.group(1))
+
+
 def curve_derivative(points):
     cleaned = []
     for point in points or []:
@@ -314,9 +339,21 @@ class LabSimulation:
     def agent_snapshot(self, question: str = "") -> dict:
         curve = self.curve(points=120)
         points = list(zip(curve.get("volume_added_ml", []), curve.get("ph", [])))
+        target_ml = parse_target_volume_ml(question)
         delta = parse_delta_ml(question)
         prediction = None
-        if delta is not None:
+        if target_ml is not None:
+            after_ml = max(0.0, float(target_ml))
+            prediction = {
+                "extra_ml": float(after_ml - self.added_ml),
+                "volume_before_ml": float(self.added_ml),
+                "volume_after_ml": float(after_ml),
+                "ph_before": float(self.current_ph()),
+                "ph_after": float(self.ph_at(after_ml)),
+                "equivalence_ml": float(self.equivalence_ml),
+                "absolute": True,
+            }
+        elif delta is not None:
             after_ml = max(0.0, self.added_ml + delta)
             prediction = {
                 "extra_ml": delta,
@@ -325,6 +362,7 @@ class LabSimulation:
                 "ph_before": float(self.current_ph()),
                 "ph_after": float(self.ph_at(after_ml)),
                 "equivalence_ml": float(self.equivalence_ml),
+                "absolute": False,
             }
         # Exact engine scenarios for the most-asked hypotheticals ("اگر ۲
         # میلی‌لیتر بیشتر اضافه کنم…؟") so the model never has to guess or

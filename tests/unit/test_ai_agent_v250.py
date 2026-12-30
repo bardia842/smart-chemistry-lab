@@ -95,3 +95,30 @@ def test_report_question_adds_export_report_action(tmp_path):
     eng = make_engine(tmp_path, "گزارش آماده است.")
     result = eng.handle("ai.ask", {"question": "از این گفتگو یک گزارش دانلود کن"})
     assert {"type": "export_report"} in result["actions"]
+
+
+def test_nonconsecutive_repeated_paragraph_collapses(tmp_path):
+    block = "تحلیل منحنی نشان می‌دهد شیب در نقطه هم‌ارزی بیشینه است و باید با دقت ثبت شود."
+    text = f"{block}\n\nمتن میانی پاسخ.\n\n{block}\n\nپایان پاسخ."
+    eng = make_engine(tmp_path, text)
+    result = eng.handle("ai.ask", {"question": "توضیح بده"})
+    assert result["markdown"].count("تحلیل منحنی نشان می‌دهد") == 1
+
+
+def test_save_current_dedupes_identical_history_entries(tmp_path):
+    eng = make_engine(tmp_path, "پاسخ آزمایشی.")
+    first = eng.handle("history.saveCurrent", {})
+    second = eng.handle("history.saveCurrent", {})
+    assert first["id"] == second["id"]
+    listed = eng.handle("history.list", {})
+    experiments = listed.get("experiments") or []
+    assert len(experiments) == 1
+
+
+def test_ai_ask_does_not_create_history_experiments(tmp_path):
+    eng = make_engine(tmp_path, "پاسخ آزمایشی.")
+    before = eng.handle("history.list", {}).get("experiments") or []
+    eng.handle("ai.ask", {"question": "سلام"})
+    eng.handle("ai.ask", {"question": "اگر ۲ میلی‌لیتر بیشتر اضافه کنم pH چقدر می‌شود؟"})
+    after = eng.handle("history.list", {}).get("experiments") or []
+    assert len(after) == len(before)
