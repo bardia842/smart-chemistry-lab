@@ -870,7 +870,7 @@ input[type="range"].slider {
   grid-template-columns: 260px minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
-  min-height: 620px;
+  min-height: 0;
 }
 
 .chat-panel {
@@ -887,7 +887,7 @@ input[type="range"].slider {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-height: 420px;
+  min-height: 0;
 }
 
 .chat-row {
@@ -2644,29 +2644,36 @@ form.row,
   box-shadow: 0 18px 44px rgba(38, 36, 31, 0.18);
 }
 
-/* ===================== v2.4.0 assistant: streaming + actions + scroll fix =====================
-   The assistant page never scrolls as a page; only the message list and the
-   session list scroll internally, composer stays pinned at the bottom. */
-.page-scroll:has(.chat-layout) {
+/* ===================== v2.4.0+ assistant: streaming + scroll architecture =====================
+   Height chain (every link needs min-height: 0):
+   .app-frame > .app-shell(flex:1) > .main-column(flex:1) > .page-scroll.page-chat
+   > .chat-host(flex:1) > .page-stack(flex:1) > .chat-layout(flex:1, 1fr row)
+   > .chat-panel > .chat-messages(flex:1, overflow-y:auto) + .chat-input-bar(flex:none).
+   page-chat is set by the Shell ONLY while the assistant is the active page —
+   the old .page-scroll:has(.chat-layout) rule also matched the kept-mounted
+   hidden assistant and locked page scrolling on every other page. */
+.page-scroll.page-chat {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.page-scroll:has(.chat-layout) > * {
+.chat-host {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
+.kept-hidden {
+  display: none;
+}
 .page-stack:has(.chat-layout) {
   flex: 1 1 auto;
-  height: auto;
   min-height: 0;
 }
 .page-stack:has(.chat-layout) .chat-layout {
   flex: 1 1 auto;
-  height: auto;
   min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 .page-stack:has(.chat-layout) .chat-panel {
   min-height: 0;
@@ -2683,6 +2690,27 @@ form.row,
   overflow-y: auto;
 }
 .chat-input-bar {
+  flex: none;
+}
+/* narrow windows: session sidebar takes its natural height, chat gets the rest */
+@media (max-width: 1180px) {
+  .page-stack:has(.chat-layout) .chat-layout {
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+  }
+}
+/* internal scrollers must not chain their wheel scrolling to the page */
+.page-scroll,
+.chat-messages,
+.chat-session-list {
+  overscroll-behavior: contain;
+}
+/* sidebar nav is the sidebar's scroller: it must be allowed to shrink */
+.sidebar .nav-list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.sidebar .brand,
+.sidebar .sidebar-foot {
   flex: none;
 }
 .stream-caret {

@@ -430,7 +430,9 @@ export function Shell({ children }: { children: ReactNode }) {
         </aside>
 
         <div className="main-column">
-          <main className="page-scroll">{children}</main>
+          <main className={page === "assistant" ? "page-scroll page-chat" : "page-scroll"}>
+            {children}
+          </main>
         </div>
       </div>
       <footer className="statusbar" aria-label="status">

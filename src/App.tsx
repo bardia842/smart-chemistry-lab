@@ -80,7 +80,12 @@ function RoutedApp() {
   return (
     <Shell>
       {KEPT_PAGES.filter((p) => visitedKept.includes(p)).map((p) => (
-        <div key={p} style={{ display: page === p ? "block" : "none" }}>
+        <div
+          key={p}
+          className={
+            page === p ? (p === "assistant" ? "chat-host" : undefined) : "kept-hidden"
+          }
+        >
           <Suspense fallback={<Spinner />}>{pageElement(p)}</Suspense>
         </div>
       ))}
