@@ -459,3 +459,19 @@ screenshot-audited in light mode.
 - Not yet verified (blocked on push token → Windows CI): installer build,
   clean-Windows install, real-GPU performance. See
   `docs/FINAL_TEST_REPORT.md`. Stable tagging follows the CI-green rule.
+
+## 14. Flutter desktop shell (desktop_flutter/) + CI verification
+
+- New Fluent desktop shell app under `desktop_flutter/`: fluent_ui 4.18.2
+  (NavigationView/TitleBar/WindowButtons, FluentIcons), window_manager
+  0.7.2 (hidden title bar), flutter_acrylic 1.1.4 (Mica), lucide_icons_flutter
+  4.0.5 (gap icons). Identifiers and color tokens were verified against the
+  cloned package sources (see docs/FLUTTER_DESKTOP_COMPONENTS.md).
+- Same Python engine protocol (stdio JSON-lines incl. streaming ai.ask);
+  assistant page rebuilt in ChatGPT-desktop layout (grouped sessions,
+  centered column, pill composer); lab/dashboard bound to real engine calls.
+- Local: Flutter 3.50.4 installed; `flutter pub get` resolved 43 deps.
+  `flutter analyze` OOMs in the 1.9 GiB sandbox, so verification runs in
+  GitHub Actions (.github/workflows/flutter-desktop.yml: pub get → analyze
+  → test → windows build + artifact). Shell is NOT claimed verified until
+  that workflow is green.

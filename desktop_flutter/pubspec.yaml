@@ -1,0 +1,29 @@
+name: smart_chemistry_lab_desktop
+description: Smart Chemistry Lab — Fluent desktop shell (Windows-first) over the Python science engine.
+publish_to: 'none'
+version: 2.5.2+1
+
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+  flutter: '>=3.32.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Microsoft Fluent Design for Flutter (WinUI 3 controls, NavigationView,
+  # TitleBar, FluentIcons). https://github.com/bdlukaa/fluent_ui (BSD-3-Clause)
+  fluent_ui: ^4.18.2
+  # Borderless/custom title bar + window control. https://github.com/leanflutter/window_manager (MIT)
+  window_manager: ^0.7.2
+  # Mica/Acrylic window materials. https://github.com/alexmercerind/flutter_acrylic (BSD-3-Clause)
+  flutter_acrylic: ^1.1.4
+  # Lucide icons port (same icon family as the React build).
+  # https://github.com/vqh2602/lucide-flutter-main
+  lucide_icons_flutter: ^4.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false

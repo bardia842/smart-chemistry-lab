@@ -46,3 +46,14 @@ These cannot be executed in this Linux sandbox and are **not** claimed:
 Tag `v2.5.2` and publish the GitHub Release **only after** the Windows CI
 workflow is green and its installer assets are verified present, per the
 project's standing rule against declaring unverified work done.
+
+## Addendum — Flutter desktop shell verification moved to CI
+
+The sandbox (1.9 GiB RAM) cannot run the Dart analysis server over
+fluent_ui (OOM-killed twice). Per maintainer direction, all Flutter tests
+run in GitHub Actions: `.github/workflows/flutter-desktop.yml`
+(windows-latest: `flutter pub get` → `flutter analyze` → `flutter test`
+→ `flutter build windows --release` + artifact upload). Local evidence at
+commit time: SDK 3.50.4 runs, `pub get` resolved 43 dependencies, icon
+identifiers and Fluent color tokens verified by source grep. The Flutter
+shell must not be called verified/stable until that workflow is green.

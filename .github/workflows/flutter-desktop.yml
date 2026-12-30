@@ -1,0 +1,46 @@
+name: Flutter Desktop
+
+on:
+  push:
+    branches: [tauri-react]
+    paths:
+      - 'desktop_flutter/**'
+      - '.github/workflows/flutter-desktop.yml'
+  workflow_dispatch:
+
+jobs:
+  analyze-test-build:
+    name: Analyze, test and Windows build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop_flutter
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build Windows (release)
+        run: flutter build windows --release
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-chemistry-lab-flutter-windows
+          path: desktop_flutter/build/windows/x64/runner/Release
+          if-no-files-found: error
