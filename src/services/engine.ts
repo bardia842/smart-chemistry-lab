@@ -285,7 +285,7 @@ class LocalEngine {
   async call(method: string, params: Record<string, unknown>): Promise<unknown> {
     switch (method) {
       case "ping":
-        return { version: "2.4.0", engine: "browser-local", db_path: "localStorage" };
+        return { version: "2.4.1", engine: "browser-local", db_path: "localStorage" };
       case "dashboard": {
         const experiments = this.experiments();
         const data: DashboardData = {

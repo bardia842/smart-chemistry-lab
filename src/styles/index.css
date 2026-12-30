@@ -2718,3 +2718,32 @@ form.row,
   color: var(--muted);
   font-size: 12.5px;
 }
+
+/* ===================== v2.4.1 ChatGPT-dialect markdown parity ===================== */
+.chat-bubble table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  margin-block: 10px;
+}
+.chat-bubble img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.chat-bubble input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin-inline-end: 5px;
+}
+.md-lang-chip {
+  position: absolute;
+  top: 9px;
+  inset-inline-start: 12px;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  z-index: 2;
+  pointer-events: none;
+}

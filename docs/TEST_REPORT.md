@@ -268,3 +268,49 @@ data (`v234_02`), lab preset applied with toast «آزمایش از دستیار
 (`v234_03`), action cards + ECharts curve with equivalence markLine and
 contained scrolling (`v234_04`). Rust changes compile in the Windows CI;
 true token streaming uses the same SSE source the provider already consumed.
+
+## 10) v2.4.1 — ChatGPT-dialect markdown parity in the assistant renderer
+
+Problem (v2.4.0, user-reported with the exact broken output): the guest model
+answers in ChatGPT's native rich dialect ("Intelligent UI"), not plain GFM —
+`<box gap={2}>`, `<title size="2xl">H₂O₂</title>`, `<AsyncImage query=...>`,
+a GFM table collapsed onto one line, and bare bracket LaTeX
+`[2H_2O_2 \rightarrow ...]` were all shown raw.
+
+Fix:
+- **New `src/utils/markdown-cleanup.ts`** — fence-aware preprocessor applied
+  to every assistant message (`cleanAssistantMarkdown`, fenced blocks incl.
+  `scl-actions` JSON untouched). ChatGPT citations (`<Cite>`, `<MemoryCite>`,
+  `<FileCite>`, `【..†L..】`, PUA markers U+E000–U+F8FF, `turnNsearchN`) are
+  dropped; `<Entity value>` → its text; `<Link url title>` → markdown link;
+  `<CodeBlock language>` → fenced code block; `<title>` → `##` heading;
+  `<caption>` → italic; `<text weight>` → bold/italic; `<list-item>` → list;
+  `<divider>` → `---`; `<table-row>/<table-cell>` approximated;
+  `<sub>/<sup>` → unicode sub/superscripts; `<svg>` dropped; generic
+  component tags (`box`, `row`, `grid`, `card`, `AsyncImage`, …) stripped
+  keeping inner text, incl. fragments whose leading `<` was eaten by bidi
+  (e.g. `box gap={2}>`). Math: `\(...\)`/`\[...\]` → `$...$`/`$$...$$`, and
+  bare bracket equations with TeX/subscripts → `$$...$$`. Single-line
+  collapsed GFM tables are rebuilt into proper rows. Rendered with
+  remark-gfm + remark-math + rehype-katex (already in the stack).
+- **Prompt hardening** (`context_manager.py` SYSTEM_PROMPT): plain
+  GitHub-Flavored Markdown only, no HTML/component tags; math only inside
+  `$...$`/`$$...$$`; one table row per line (fa + en).
+- **CSS**: wide tables scroll horizontally inside the bubble, images are
+  responsive, GFM task-list checkboxes accent-colored, and fenced code
+  shows a language chip (e.g. PYTHON) with the existing copy button.
+
+Verification: unit checks of the cleanup on the exact leaked sample plus
+citations/Entity/Link/CodeBlock/math-delimiters/sub-sup/list/divider/
+table-cells/scl-actions-fence preservation — 27/27 pass; pytest 47 passed;
+`tsc --noEmit` clean; `npm run build` OK; browser E2E (Playwright, zero page
+errors) injecting the exact broken v2.4.0 output into a chat message:
+h2 heading «H₂O₂ — پراکسید هیدروژن», table with 3 rows, 3 KaTeX-rendered
+formulas (bracket equation, `\(...\)`, `\[...\]`), python CodeBlock with
+language chip, and zero raw `<box`/`<title`/`AsyncImage`/`turn0search`
+text in the DOM (`v241_01`, `v241_02`).
+Known limits (accepted): ChatGPT's interactive widgets themselves
+(AsyncImage generation, Chart, cards/grid layout, WritingBlock) are reduced
+to text or dropped rather than reimplemented; citations are removed, not
+made clickable; `<table-cell>` markup without a separator row renders as
+text lines, not a GFM table.

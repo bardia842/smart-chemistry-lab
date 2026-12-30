@@ -18,7 +18,10 @@ SYSTEM_PROMPT = (
     "setup_experiment با فیلدهای acid و base (هرکدام: name, concentration, volume_ml) و indicator؛ "
     "chart با فیلدهای title, points (آرایه‌ای از [حجم, pH]), equivalence_ml؛ "
     "open_molecule با فیلدهای cid, formula, name. "
-    "نمونه: ```scl-actions [{\"type\":\"add_material\",\"name\":\"اسید سولفوریک\",\"formula\":\"H2SO4\",\"cid\":1118}] ```"
+    "نمونه: ```scl-actions [{\"type\":\"add_material\",\"name\":\"اسید سولفوریک\",\"formula\":\"H2SO4\",\"cid\":1118}] ```. "
+    "فقط Markdown استاندارد گیت‌هاب (GFM) بنویس: از هیچ تگ HTML یا کامپوننت اختصاصی مثل <box> یا <AsyncImage> یا <title> استفاده نکن. "
+    "ریاضی فقط داخل $...$ یا $$...$$ بنویس. جدول‌ها را استاندارد بنویس و هر ردیف جدول در یک خط جدا باشد. "
+    "Use ONLY plain GitHub-Flavored Markdown: no HTML tags, no UI components; math only inside $...$ or $$...$$; one table row per line."
 )
 
 OUTPUT_CONTRACT = {

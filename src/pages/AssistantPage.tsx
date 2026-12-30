@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { Badge, Button, Textarea } from "../components/ui";
 import { engineCall, engineCallStream } from "../services/engine";
+import { cleanAssistantMarkdown } from "../utils/markdown-cleanup";
 import { useApp } from "../store/app-store";
 import type { ChatMessage, LabState, MaterialRecord } from "../types";
 import { formatNumber, nowTime } from "../utils/format";
@@ -44,6 +45,7 @@ function MarkdownPre({ children, ...props }: ComponentPropsWithoutRef<"pre">) {
   if (onlyChild && typeof onlyChild === "object" && String(onlyChild.props?.className ?? "").includes("language-scl-actions")) {
     return <>{children}</>;
   }
+  const lang = /language-([A-Za-z0-9_-]+)/.exec(String(onlyChild?.props?.className ?? ""))?.[1] ?? "";
   const ref = useRef<HTMLPreElement | null>(null);
   const { t } = useApp();
   const copy = async (): Promise<void> => {
@@ -56,6 +58,7 @@ function MarkdownPre({ children, ...props }: ComponentPropsWithoutRef<"pre">) {
   };
   return (
     <div style={{ position: "relative" }}>
+      {lang ? <span className="md-lang-chip">{lang}</span> : null}
       <Button
         variant="secondary"
         size="sm"
@@ -280,7 +283,7 @@ function MarkdownContent({ content, onAction }: { content: string; onAction?: (a
         },
       }}
     >
-      {content}
+      {cleanAssistantMarkdown(content)}
     </ReactMarkdown>
   );
 }
