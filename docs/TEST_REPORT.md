@@ -475,3 +475,6 @@ screenshot-audited in light mode.
   GitHub Actions (.github/workflows/flutter-desktop.yml: pub get → analyze
   → test → windows build + artifact). Shell is NOT claimed verified until
   that workflow is green.
+- CI outcome: Flutter Desktop workflow green (analyze/test/windows build)
+  after API-alignment fixes; Frontend CI and Tauri Windows Build green;
+  v2.5.2 released with verified installer assets (see FINAL_TEST_REPORT).

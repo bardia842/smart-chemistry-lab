@@ -57,3 +57,30 @@ run in GitHub Actions: `.github/workflows/flutter-desktop.yml`
 commit time: SDK 3.50.4 runs, `pub get` resolved 43 dependencies, icon
 identifiers and Fluent color tokens verified by source grep. The Flutter
 shell must not be called verified/stable until that workflow is green.
+
+## CI outcomes (2026-12-29, all on GitHub Actions)
+
+All verification now runs in GitHub Actions (maintainer direction: tests in
+CI, not in the sandbox):
+
+| Workflow | Run | Result |
+|---|---|---|
+| Frontend and Engine CI | 52723609766 | ✅ success |
+| Tauri Windows Build (branch) | 52723609512 | ✅ success |
+| Tauri Windows Build (tag v2.5.2) | 52727409225 | ✅ success |
+| Flutter Desktop (analyze → test → windows build) | 52725315990 | ✅ success after 3 fix iterations (API alignment: legacy window_manager, RadioGroup, showFlyout) |
+
+### Release v2.5.2 published
+
+https://github.com/bardia842/smart-chemistry-lab/releases/tag/v2.5.2 (id 503748626)
+
+| Asset | Bytes | Asset id |
+|---|---|---|
+| Smart.Chemistry.Lab_2.5.2_x64-setup.exe | 47,448,710 | 970926327 |
+| Smart.Chemistry.Lab_2.5.2_x64_en-US.msi | 48,222,208 | 970926079 |
+| SmartChemistryLab-FlutterShell-Windows-preview.zip | 14,391,613 | 970926668 |
+
+Flutter shell status: `flutter analyze` clean, `flutter test` green, Windows
+release build produced by CI. Visual/runtime QA of the Flutter GUI still
+requires launching the preview build on a real Windows desktop — compile-
+and test-verified, not yet eyeball-verified.
