@@ -415,7 +415,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Beaker size={15} />
               <span>{t("موتور علمی Python + SQLite", "Python science engine + SQLite")}</span>
             </div>
-            <div className="mt-2">v2.5.2 · Tauri 2</div>
+            <div className="mt-2">v2.5.3 · Tauri 2</div>
             <button
               type="button"
               className="sidebar-toggle"

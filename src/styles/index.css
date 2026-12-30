@@ -1297,6 +1297,8 @@ input[type="range"].slider {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .chat-active-title {
@@ -2456,6 +2458,8 @@ body {
   flex: 1;
   min-width: 0;
   text-align: start;
+  display: block;
+  overflow: hidden;
 }
 .chat-session-menu-wrap {
   position: relative;
