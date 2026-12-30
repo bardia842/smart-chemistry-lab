@@ -99,7 +99,6 @@ class _AppShellState extends State<AppShell> {
   void _jump(String query) {
     final q = query.trim();
     if (q.isEmpty) return;
-    final fa = widget.appState.fa;
     for (var i = 0; i < kSections.length; i++) {
       if (kSections[i].fa.contains(q) ||
           kSections[i].en.toLowerCase().contains(q.toLowerCase())) {

@@ -768,7 +768,7 @@ class _AssistantPageState extends State<AssistantPage> {
                                   message: tr(fa, 'پرسش‌های آماده', 'Quick prompts'),
                                   child: IconButton(
                                     icon: const Icon(FluentIcons.add, size: 17),
-                                    onPressed: () => _plusFlyout.showFlyout(
+                                    onPressed: () => _plusFlyout.showFlyout<MenuFlyout>(
                                       builder: (context) => MenuFlyout(
                                         items: [
                                           for (final prompt in [
