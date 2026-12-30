@@ -3,7 +3,19 @@ import os
 import time
 import uuid
 
-import requests
+_requests_module = None
+
+
+def _load_requests():
+    """Load `requests` lazily: it is only needed when an AI provider session
+    is actually created, and importing it at module load dominated engine
+    startup time (urllib3 chain)."""
+    global _requests_module
+    if _requests_module is None:
+        import requests
+
+        _requests_module = requests
+    return _requests_module
 
 
 class AIProvider:
@@ -27,7 +39,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.api_url = api_url or os.environ.get("AI_API_URL", "https://api.openai.com/v1/chat/completions")
         self.api_key = api_key if api_key is not None else os.environ.get("AI_API_KEY", "")
         self.model = model or os.environ.get("AI_MODEL", "gpt-4o-mini")
-        self.session = session or requests.Session()
+        self.session = session or _load_requests().Session()
         self.timeout = (10, 120)
 
     def is_configured(self) -> bool:
@@ -102,7 +114,7 @@ class GuestChatGPTProvider(AIProvider):
         self.base_url = (base_url or os.environ.get("AI_GUEST_BASE_URL",
                        "https://android.chat.openai.com")).rstrip("/")
         self.device_id = device_id or os.environ.get("AI_GUEST_DEVICE_ID") or str(uuid.uuid4())
-        self.session = session or requests.Session()
+        self.session = session or _load_requests().Session()
         self.timeout = timeout
         self._sentinel = None
         self._conduit = None

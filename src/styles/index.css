@@ -1987,9 +1987,8 @@ body {
   font-family: inherit;
 }
 .mol-view-toggle button.active {
-  background: linear-gradient(135deg, #34d399, #059669);
-  color: #032117;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.45);
+  background: var(--accent);
+  color: #ffffff;
 }
 .mol-stage-caption {
   position: absolute;
@@ -2042,18 +2041,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: linear-gradient(135deg, rgba(6, 95, 70, 0.55), rgba(4, 47, 46, 0.78));
+  background: #115e59;
   color: #eafff6;
   min-width: 0;
 }
-.mol-strip-cell.cell-0 { background: linear-gradient(135deg, #046c4e, #059669); }
-.mol-strip-cell.cell-1 { background: linear-gradient(135deg, #0b6e5d, #0d9488); }
-.mol-strip-cell.cell-2 { background: linear-gradient(135deg, #0f766e, #115e59); }
-.mol-strip-cell.cell-3 { background: linear-gradient(135deg, #155e75, #0e7490); }
-.mol-strip-cell.cell-4 { background: linear-gradient(135deg, #5b21b6, #6d28d9); }
-.mol-strip-cell.cell-5 { background: linear-gradient(135deg, #6d28d9, #7c3aed); }
-.mol-strip-cell.cell-6 { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
-.mol-strip-cell.cell-7 { background: linear-gradient(135deg, #065f46, #047857); }
+.mol-strip-cell.cell-0 { background: #046c4e; }
+.mol-strip-cell.cell-1 { background: #0b6e5d; }
+.mol-strip-cell.cell-2 { background: #0f766e; }
+.mol-strip-cell.cell-3 { background: #155e75; }
+.mol-strip-cell.cell-4 { background: #5b21b6; }
+.mol-strip-cell.cell-5 { background: #6d28d9; }
+.mol-strip-cell.cell-6 { background: #7c3aed; }
+.mol-strip-cell.cell-7 { background: #065f46; }
 .mol-strip-label {
   font-size: 10.5px;
   color: rgba(234, 255, 246, 0.75);
@@ -2105,7 +2104,7 @@ body {
   text-align: start;
   padding: 12px;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
   cursor: pointer;
@@ -2795,4 +2794,122 @@ form.row,
   font-family: ui-monospace, SFMono-Regular, monospace;
   z-index: 2;
   pointer-events: none;
+}
+
+
+/* ================= v2.5.2 desktop layer ================= */
+/* Collapsible sidebar */
+.sidebar {
+  transition: width 0.18s ease, flex-basis 0.18s ease;
+}
+.sidebar-collapsed {
+  --sidebar-width: 68px;
+}
+.sidebar-collapsed .brand-text,
+.sidebar-collapsed .nav-item span,
+.sidebar-collapsed .sidebar-foot .row,
+.sidebar-collapsed .sidebar-foot .mt-2 {
+  display: none;
+}
+.sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 12px;
+}
+.sidebar-collapsed .brand {
+  justify-content: center;
+  padding-inline: var(--space-2);
+}
+.sidebar-collapsed .sidebar-foot {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+}
+.sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.sidebar-toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Status bar */
+.statusbar {
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-top: 1px solid var(--border);
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.status-spacer {
+  flex: 1;
+}
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.status-dot.ok {
+  background: #22c55e;
+}
+
+/* Command palette active row */
+.palette-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* In-app context menu (assistant messages) */
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.ctx-menu {
+  position: fixed;
+  z-index: 91;
+  min-width: 196px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+.ctx-menu button {
+  display: flex;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.ctx-menu button:hover {
+  background: var(--surface-2);
 }

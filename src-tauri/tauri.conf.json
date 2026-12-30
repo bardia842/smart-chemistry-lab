@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Smart Chemistry Lab",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "identifier": "com.bardia842.smartchemistrylab",
   "build": {
     "beforeDevCommand": "npm run dev",

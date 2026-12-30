@@ -1,0 +1,23 @@
+cold_start_to_dashboard_interactive_ms=20172
+navigation_timing= {"duration": 240.2000000011176, "domInteractive": 115.59999999962747, "load": 240.2000000011176, "transfer": 714}
+visit1 آزمایشگاه مجازی: 16718 ms
+visit1 بانک مواد PubChem: 22178 ms
+visit1 مواد ذخیره‌شده: 22926 ms
+visit1 نمایشگر مولکولی: 23453 ms
+visit1 دستیار هوشمند: 21287 ms
+visit1 تاریخچه آزمایش‌ها: 11190 ms
+visit1 گزارش و خروجی: 22194 ms
+visit1 تنظیمات: 17731 ms
+visit1 داشبورد: 25508 ms
+visit2 آزمایشگاه مجازی: 17765 ms
+visit2 بانک مواد PubChem: 14854 ms
+visit2 مواد ذخیره‌شده: 15840 ms
+visit2 نمایشگر مولکولی: 10979 ms
+visit2 دستیار هوشمند: 9819 ms
+visit2 تاریخچه آزمایش‌ها: 10553 ms
+visit2 گزارش و خروجی: 14868 ms
+visit2 تنظیمات: 7537 ms
+visit2 داشبورد: 17264 ms
+lab_fps_3s_avg=1.7
+page_errors: []
+PERF_DONE

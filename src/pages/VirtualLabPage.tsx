@@ -46,13 +46,14 @@ function baseSpec(material: MaterialRecord, concentration: number) {
 }
 
 export function VirtualLabPage() {
-  const { t, pushToast, bumpLabRefresh } = useApp();
+  const { t, pushToast, bumpLabRefresh, page } = useApp();
   const [materials, setMaterials] = useState<MaterialRecord[]>([]);
   const [result, setResult] = useState<LabResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dispensing, setDispensing] = useState(false);
   const timer = useRef<number | null>(null);
+  const loadRef = useRef<(() => Promise<void>) | null>(null);
 
   const [acidId, setAcidId] = useState<number | null>(null);
   const [baseId, setBaseId] = useState<number | null>(null);
@@ -158,11 +159,21 @@ export function VirtualLabPage() {
         if (!cancelled) setLoading(false);
       }
     }
+    loadRef.current = load;
     void load();
     return () => {
       cancelled = true;
     };
   }, [pushToast, t]);
+
+  // Kept mounted while other pages are active: re-run the loader (state +
+     // any assistant preset in localStorage) when the lab becomes active.
+  const prevPageRef = useRef(page);
+  useEffect(() => {
+    const prev = prevPageRef.current;
+    prevPageRef.current = page;
+    if (page === "lab" && prev !== "lab") void loadRef.current?.();
+  }, [page]);
 
   const run = useCallback(
     async (fn: () => Promise<LabResult>, animate = false) => {
@@ -248,7 +259,7 @@ export function VirtualLabPage() {
                 {t("افزوده‌شده", "Added")} <span className="mono">{formatNumber(state.added_ml, 3)} mL</span>
               </Badge>
             </div>
-            <Canvas camera={{ position: [4.4, 3.1, 5.4], fov: 42 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
+            <Canvas frameloop={page === "lab" ? "always" : "never"} camera={{ position: [4.4, 3.1, 5.4], fov: 42 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
               <LabScene
                 liquidColor={state.liquid_color}
                 fillFraction={state.beaker_fill_fraction}

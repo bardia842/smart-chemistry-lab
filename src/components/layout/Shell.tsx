@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Atom,
   Moon,
+  PanelLeft,
   Search,
   Settings,
   Sun,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../../store/app-store";
 import type { PageKey } from "../../types";
 import { IconButton } from "../ui";
+import { engineCall } from "../../services/engine";
 
 const NAV: Array<{ key: PageKey; fa: string; en: string; icon: LucideIcon }> = [
   { key: "dashboard", fa: "داشبورد", en: "Dashboard", icon: LayoutDashboard },
@@ -128,13 +130,18 @@ function MacMenu({ label, items, openKey, setOpenKey, menuId }: { label: string;
 function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { lang, setPage, updateSettings, resolvedTheme, t } = useApp();
   const [query, setQuery] = useState("");
+  const [sel, setSel] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (open) {
       setQuery("");
+      setSel(0);
       window.setTimeout(() => inputRef.current?.focus(), 60);
     }
   }, [open]);
+  useEffect(() => {
+    setSel(0);
+  }, [query]);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -146,11 +153,38 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   if (!open) return null;
   const needle = query.trim().toLowerCase();
   const pages = NAV.filter((item) => !needle || item.fa.includes(query) || item.en.toLowerCase().includes(needle));
-  const isDark = resolvedTheme === "dark";
   const go = (key: PageKey): void => {
     setPage(key);
     onClose();
   };
+  const isDarkPalette = resolvedTheme === "dark";
+  type PaletteItem = { key: string; label: string; icon: LucideIcon; run: () => void };
+  const paletteItems: PaletteItem[] = [
+    ...pages.map((item) => ({
+      key: item.key,
+      label: lang === "fa" ? item.fa : item.en,
+      icon: item.icon,
+      run: () => go(item.key),
+    })),
+    {
+      key: "theme",
+      label: isDarkPalette ? t("حالت روشن", "Light mode") : t("حالت تیره", "Dark mode"),
+      icon: isDarkPalette ? Sun : Moon,
+      run: () => {
+        updateSettings({ theme: isDarkPalette ? "light" : "dark" });
+        onClose();
+      },
+    },
+    {
+      key: "lang",
+      label: lang === "fa" ? t("تغییر زبان به English", "Switch language to فارسی") : t("Switch language to فارسی", "تغییر زبان به English"),
+      icon: Settings,
+      run: () => {
+        updateSettings({ lang: lang === "fa" ? "en" : "fa" });
+        onClose();
+      },
+    },
+  ];
   return (
     <motion.div className="palette-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
       <motion.div
@@ -171,7 +205,16 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && pages[0]) go(pages[0].key);
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setSel((prev) => (paletteItems.length ? (prev + 1) % paletteItems.length : 0));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setSel((prev) => (paletteItems.length ? (prev - 1 + paletteItems.length) % paletteItems.length : 0));
+              } else if (event.key === "Enter") {
+                const item = paletteItems[sel] ?? paletteItems[0];
+                item?.run();
+              }
             }}
             placeholder={t("جست‌وجوی بخش‌ها و عملکردها…", "Search sections and actions…")}
             aria-label={t("جست‌وجو", "Search")}
@@ -179,36 +222,22 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
           <kbd>Esc</kbd>
         </div>
         <div className="palette-list">
-          <div className="palette-group">{t("بخش‌های برنامه", "Sections")}</div>
-          {pages.map((item) => (
-            <button key={item.key} type="button" className="palette-item" onClick={() => go(item.key)}>
-              <item.icon size={17} />
-              <span>{lang === "fa" ? item.fa : item.en}</span>
-            </button>
+          {paletteItems.map((item, index) => (
+            <div key={item.key}>
+              {index === 0 ? <div className="palette-group">{t("بخش‌های برنامه", "Sections")}</div> : null}
+              {index === pages.length && pages.length > 0 ? <div className="palette-group">{t("عملکردها", "Actions")}</div> : null}
+              <button
+                type="button"
+                className={`palette-item ${index === sel ? "active" : ""}`}
+                onMouseEnter={() => setSel(index)}
+                onClick={() => item.run()}
+              >
+                <item.icon size={17} />
+                <span>{item.label}</span>
+              </button>
+            </div>
           ))}
-          <div className="palette-group">{t("عملکردها", "Actions")}</div>
-          <button
-            type="button"
-            className="palette-item"
-            onClick={() => {
-              updateSettings({ theme: isDark ? "light" : "dark" });
-              onClose();
-            }}
-          >
-            {isDark ? <Sun size={17} /> : <Moon size={17} />}
-            <span>{isDark ? t("حالت روشن", "Light mode") : t("حالت تیره", "Dark mode")}</span>
-          </button>
-          <button
-            type="button"
-            className="palette-item"
-            onClick={() => {
-              updateSettings({ lang: lang === "fa" ? "en" : "fa" });
-              onClose();
-            }}
-          >
-            <Settings size={17} />
-            <span>{lang === "fa" ? t("تغییر زبان به English", "Switch language to فارسی") : t("Switch language to فارسی", "تغییر زبان به English")}</span>
-          </button>
+          {paletteItems.length === 0 ? <div className="palette-group">{t("نتیجه‌ای نیست", "No results")}</div> : null}
         </div>
       </motion.div>
     </motion.div>
@@ -216,22 +245,86 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { page, setPage, lang, updateSettings, resolvedTheme, t } = useApp();
+  const { page, setPage, lang, updateSettings, resolvedTheme, t, labRefreshKey } = useApp();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("scl-sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [engineInfo, setEngineInfo] = useState<{ version?: string; engine?: string } | null>(null);
+  const [labStatus, setLabStatus] = useState<{ ph: number; added_ml: number } | null>(null);
   const activeItem = NAV.find((item) => item.key === page);
   const isDark = resolvedTheme === "dark";
 
+  const toggleSidebar = (): void => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("scl-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") {
         event.preventDefault();
         setPaletteOpen((prev) => !prev);
+      } else if (key === "b") {
+        event.preventDefault();
+        toggleSidebar();
+      } else if (key === ",") {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setPage("settings");
+      } else if (/^[1-9]$/.test(key)) {
+        const target = NAV[Number(key) - 1];
+        if (target) {
+          event.preventDefault();
+          setPaletteOpen(false);
+          setPage(target.key);
+        }
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    engineCall<{ version?: string; engine?: string }>("ping", {})
+      .then((data) => {
+        if (!cancelled) setEngineInfo(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    engineCall<{ state: { ph: number; added_ml: number } }>("lab.state", {})
+      .then((data) => {
+        if (!cancelled) setLabStatus(data.state);
+      })
+      .catch(() => {
+        if (!cancelled) setLabStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [labRefreshKey, page]);
 
   const goto = (key: PageKey) => (): void => setPage(key);
   const fileMenu: MenuItem[] = [
@@ -245,6 +338,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { label: isDark ? t("حالت روشن", "Light mode") : t("حالت تیره", "Dark mode"), icon: isDark ? Sun : Moon, onSelect: () => updateSettings({ theme: isDark ? "light" : "dark" }) },
     { label: t("زبان: فارسی", "Language: English"), icon: Settings, onSelect: () => updateSettings({ lang: "fa" }) },
     { label: t("زبان: English", "Language: فارسی"), icon: Settings, onSelect: () => updateSettings({ lang: "en" }) },
+    { label: collapsed ? t("باز کردن نوار کناری", "Expand sidebar") : t("جمع‌کردن نوار کناری", "Collapse sidebar"), icon: PanelLeft, shortcut: "Ctrl+B", onSelect: toggleSidebar },
     { separator: true, label: "", onSelect: () => undefined },
     { label: t("جست‌وجوی سریع", "Quick search"), icon: Search, shortcut: "Ctrl+K", onSelect: () => setPaletteOpen(true) },
   ];
@@ -255,7 +349,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }));
 
   return (
-    <div className="app-frame">
+    <div className={`app-frame${collapsed ? " sidebar-collapsed" : ""}`}>
       <header className="titlebar" data-tauri-drag-region>
         <div className="traffic" dir="ltr">
           <button type="button" className="traffic-close" title={t("بستن", "Close")} aria-label={t("بستن پنجره", "Close window")} onClick={() => void runWindowAction("close")} />
@@ -321,7 +415,17 @@ export function Shell({ children }: { children: ReactNode }) {
               <Beaker size={15} />
               <span>{t("موتور علمی Python + SQLite", "Python science engine + SQLite")}</span>
             </div>
-            <div className="mt-2">v2.5.1 · Tauri 2</div>
+            <div className="mt-2">v2.5.2 · Tauri 2</div>
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={toggleSidebar}
+              title={collapsed ? t("باز کردن نوار کناری (Ctrl+B)", "Expand sidebar (Ctrl+B)") : t("جمع‌کردن نوار کناری (Ctrl+B)", "Collapse sidebar (Ctrl+B)")}
+              aria-label={collapsed ? t("باز کردن نوار کناری", "Expand sidebar") : t("جمع‌کردن نوار کناری", "Collapse sidebar")}
+              aria-expanded={!collapsed}
+            >
+              <PanelLeft size={16} />
+            </button>
           </div>
         </aside>
 
@@ -329,6 +433,20 @@ export function Shell({ children }: { children: ReactNode }) {
           <main className="page-scroll">{children}</main>
         </div>
       </div>
+      <footer className="statusbar" aria-label="status">
+        <span className="status-item">
+          <span className={`status-dot${engineInfo ? " ok" : ""}`} aria-hidden="true" />
+          {engineInfo
+            ? `${t("موتور", "Engine")} ${engineInfo.engine ?? "—"} · v${engineInfo.version ?? "—"}`
+            : t("موتور: در حال اتصال…", "Engine: connecting…")}
+        </span>
+        <span className="status-item mono">
+          pH {labStatus ? labStatus.ph.toFixed(3) : "—"} · +{labStatus ? labStatus.added_ml.toFixed(2) : "—"} mL
+        </span>
+        <span className="status-spacer" />
+        <span className="status-item">{activeItem ? (lang === "fa" ? activeItem.fa : activeItem.en) : ""}</span>
+        <span className="status-item mono">Ctrl+K</span>
+      </footer>
       <AnimatePresence>{paletteOpen ? <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} /> : null}</AnimatePresence>
     </div>
   );

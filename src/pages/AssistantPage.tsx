@@ -362,7 +362,7 @@ function MarkdownContent({ content, onAction }: { content: string; onAction?: (a
 }
 
 export function AssistantPage() {
-  const { t, pushToast, lang, setPage } = useApp();
+  const { t, pushToast, lang, setPage, page, setMoleculeCid } = useApp();
   const [sessions, setSessions] = useState<ChatSession[]>(() => readStorage<ChatSession[]>(SESSIONS_KEY, []));
   const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [messagesBySession, setMessagesBySession] = useState<Record<string, ChatMessage[]>>(() =>
@@ -375,6 +375,7 @@ export function AssistantPage() {
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [renamingId, setRenamingId] = useState("");
   const [renameText, setRenameText] = useState("");
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string } | null>(null);
   const [thinking, setThinking] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
   const [liveText, setLiveText] = useState("");
@@ -448,6 +449,11 @@ export function AssistantPage() {
   useEffect(() => {
     void loadContext();
   }, [loadContext]);
+
+  // Kept mounted: refresh the experiment context chip when returning here.
+  useEffect(() => {
+    if (page === "assistant") void loadContext();
+  }, [page, loadContext]);
 
   const appendMessage = useCallback(
     (sessionId: string, message: ChatMessage) => {
@@ -587,6 +593,7 @@ export function AssistantPage() {
               molar_mass: typeof action.molar_mass === "number" ? action.molar_mass : null,
             }),
           );
+          setMoleculeCid(String(cid));
           setPage("molecule");
           return true;
         }
@@ -998,7 +1005,14 @@ export function AssistantPage() {
               </div>
             ) : (
               messages.map((message) => (
-                <div key={message.id} className={`chat-row ${message.role}`}>
+                <div
+                  key={message.id}
+                  className={`chat-row ${message.role}`}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setCtxMenu({ x: event.clientX, y: event.clientY, text: message.content });
+                  }}
+                >
                   <div className="chat-bubble" style={message.error ? { borderColor: "var(--danger)" } : undefined}>
                     {message.role === "assistant" ? (
                       <MarkdownContent content={message.content} onAction={handleAction} />
@@ -1054,6 +1068,60 @@ export function AssistantPage() {
               </div>
             ) : null}
           </div>
+
+          {ctxMenu ? (
+            <>
+              <div
+                className="ctx-backdrop"
+                onClick={() => setCtxMenu(null)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setCtxMenu(null);
+                }}
+              />
+              <div
+                className="ctx-menu"
+                role="menu"
+                style={{
+                  left: Math.min(ctxMenu.x, window.innerWidth - 210),
+                  top: Math.min(ctxMenu.y, window.innerHeight - 130),
+                }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(ctxMenu.text);
+                      pushToast(t("متن پیام کپی شد", "Message copied"));
+                    } catch {
+                      /* clipboard unavailable */
+                    }
+                    setCtxMenu(null);
+                  }}
+                >
+                  {t("کپی متن پیام", "Copy message")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        ctxMenu.text.replace(/```scl-actions[\s\S]*?```/g, "").trim(),
+                      );
+                      pushToast(t("کپی شد (بدون اکشن‌ها)", "Copied (without actions)"));
+                    } catch {
+                      /* clipboard unavailable */
+                    }
+                    setCtxMenu(null);
+                  }}
+                >
+                  {t("کپی بدون اکشن‌ها", "Copy without actions")}
+                </button>
+              </div>
+            </>
+          ) : null}
 
           <form
             className="chat-input-bar chat-claude-composer"

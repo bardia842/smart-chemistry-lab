@@ -45,7 +45,7 @@ from modules.reporting.report_generator import ReportGenerator
 from modules.virtual_lab.simulation import AcidSpec, BaseSpec, _normalize_question_text, parse_delta_ml
 from modules.ai_assistant.assistant import extract_scl_actions
 
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 
 
 # ---------------------------------------------------------------------------

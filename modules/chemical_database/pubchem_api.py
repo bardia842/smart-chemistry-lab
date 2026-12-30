@@ -1,6 +1,18 @@
 import time
 
-import requests
+_requests_module = None
+
+
+def _load_requests():
+    """Lazy `requests` import (see providers.py): keep engine startup free of
+    the urllib3 chain until a PubChem session is actually created."""
+    global _requests_module
+    if _requests_module is None:
+        import requests
+
+        _requests_module = requests
+    return _requests_module
+
 
 PUG_REST_BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
 PUG_VIEW_BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug_view"
@@ -25,7 +37,7 @@ class PubChemClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.base_sleep = base_sleep
-        self.session = session or requests.Session()
+        self.session = session or _load_requests().Session()
         self.session.headers.update({"User-Agent": "SmartChemistryLab/1.0"})
 
     def _request(self, url, params=None, binary=False):
@@ -33,7 +45,7 @@ class PubChemClient:
         for attempt in range(self.max_retries + 1):
             try:
                 resp = self.session.get(url, params=params, timeout=self.timeout)
-            except requests.RequestException as exc:
+            except _load_requests().RequestException as exc:
                 if attempt == self.max_retries:
                     raise PubChemError(f"network error: {exc}") from exc
                 time.sleep(delay)

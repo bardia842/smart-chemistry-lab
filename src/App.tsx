@@ -1,8 +1,8 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactElement } from "react";
 import { Shell, Toasts } from "./components/layout/Shell";
 import { Spinner } from "./components/ui";
 import { AppProvider, useApp } from "./store/app-store";
+import type { PageKey } from "./types";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const VirtualLabPage = lazy(() => import("./pages/VirtualLabPage").then((m) => ({ default: m.VirtualLabPage })));
@@ -14,8 +14,12 @@ const HistoryPage = lazy(() => import("./pages/HistoryPage").then((m) => ({ defa
 const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
-function CurrentPage() {
-  const { page } = useApp();
+/** Heavy pages stay mounted once visited (WebGL contexts, chat scroll and
+ *  form state survive navigation — no rebuild of the 3D scenes on return).
+ *  Their activation effects re-read presets/state when they become active. */
+const KEPT_PAGES: PageKey[] = ["lab", "molecule", "assistant"];
+
+function pageElement(page: PageKey): ReactElement {
   switch (page) {
     case "dashboard":
       return <DashboardPage />;
@@ -42,24 +46,45 @@ function CurrentPage() {
 
 function RoutedApp() {
   const { page } = useApp();
+  const [visitedKept, setVisitedKept] = useState<PageKey[]>([]);
 
   useEffect(() => {
-    const scroller = document.querySelector(".page-scroll");
-    if (scroller) scroller.scrollTop = 0;
+    if (KEPT_PAGES.includes(page)) {
+      setVisitedKept((prev) => (prev.includes(page) ? prev : [...prev, page]));
+    } else {
+      // Light pages behave like fresh opens; heavy pages keep their scroll.
+      const scroller = document.querySelector(".page-scroll");
+      if (scroller) scroller.scrollTop = 0;
+    }
   }, [page]);
+
+  // Warm the heavy chunks during idle time after first paint so the first
+  // visit to Lab/Molecule/Assistant never blocks on downloads or parsing.
+  useEffect(() => {
+    const warm = (): void => {
+      void import("./pages/VirtualLabPage");
+      void import("./pages/MoleculePage");
+      void import("./pages/AssistantPage");
+      void import("./pages/DashboardPage");
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === "function") {
+      ric(warm, { timeout: 4000 });
+    } else {
+      const timer = window.setTimeout(warm, 1500);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, []);
+
   return (
     <Shell>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={page}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.18, ease: "easeOut" }}
-        >
-          <Suspense fallback={<Spinner />}><CurrentPage /></Suspense>
-        </motion.div>
-      </AnimatePresence>
+      {KEPT_PAGES.filter((p) => visitedKept.includes(p)).map((p) => (
+        <div key={p} style={{ display: page === p ? "block" : "none" }}>
+          <Suspense fallback={<Spinner />}>{pageElement(p)}</Suspense>
+        </div>
+      ))}
+      {!KEPT_PAGES.includes(page) ? <Suspense fallback={<Spinner />}>{pageElement(page)}</Suspense> : null}
       <Toasts />
     </Shell>
   );

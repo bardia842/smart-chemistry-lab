@@ -100,7 +100,7 @@ function StructureRadar({ axes }: { axes: RadarAxis[] }) {
 }
 
 export function MoleculePage() {
-  const { t, pushToast, moleculeCid } = useApp();
+  const { t, pushToast, moleculeCid, page } = useApp();
   const [molecule, setMolecule] = useState<MoleculeData>(MOLECULE_PRESETS[0].molecule);
   const [presetId, setPresetId] = useState(MOLECULE_PRESETS[0].id);
   const [cidInput, setCidInput] = useState("");
@@ -111,6 +111,9 @@ export function MoleculePage() {
   const [skeletal, setSkeletal] = useState<MoleculeData>(MOLECULE_PRESETS[0].molecule);
   const [skeletalLoading, setSkeletalLoading] = useState(false);
   const [selectedCid, setSelectedCid] = useState<number | null>(MOLECULE_PRESETS[0].cid);
+
+  const selectedCidRef = useRef<number | null>(MOLECULE_PRESETS[0].cid);
+  selectedCidRef.current = selectedCid;
 
   useEffect(() => {
     try {
@@ -200,6 +203,22 @@ export function MoleculePage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moleculeCid]);
+
+  // Kept mounted: when returning to this page, pick up a molecule staged in
+  // localStorage by the assistant/PubChem page since the last visit.
+  useEffect(() => {
+    if (page !== "molecule") return;
+    try {
+      const raw = window.localStorage.getItem("scl-active-molecule");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { cid?: number };
+      const cid = Number(parsed?.cid);
+      if (cid && cid !== selectedCidRef.current) void fetchByCid(String(cid));
+    } catch {
+      /* localStorage unavailable or malformed */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const selectPreset = (preset: MoleculePreset): void => {
     setPresetId(preset.id);
@@ -377,7 +396,7 @@ export function MoleculePage() {
       <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.5fr) minmax(300px, 0.8fr)", alignItems: "start" }}>
         <div className="scene-box mol-stage" ref={stageRef} style={{ height: 560 }}>
           {viewMode === "3d" ? (
-            <Canvas camera={{ position: [5.2, 3.4, 6.4], fov: 45 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
+            <Canvas frameloop={page === "molecule" ? "always" : "never"} camera={{ position: [5.2, 3.4, 6.4], fov: 45 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
               <MoleculeScene molecule={molecule} representation={representation} autoRotate={autoRotate} />
             </Canvas>
           ) : (

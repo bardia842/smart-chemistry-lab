@@ -437,3 +437,25 @@ predict card; history count unchanged (0→0) after sending chat messages;
 zero page errors (`v251_light_assistant`, `v251_dark_assistant`,
 `v251_browser_prediction`, `v251_table_code_fix`). All 9 pages were also
 screenshot-audited in light mode.
+
+## 13. v2.5.2 — desktop transformation + performance (pre-release local gates)
+
+- Desktop shell: collapsible sidebar (Ctrl+B, persisted), live status bar
+  (engine version, lab pH/volume, section), Ctrl+1…9 / Ctrl+, shortcuts,
+  palette arrow-key navigation, assistant-message right-click context menu.
+- Keep-alive for Virtual Lab / Molecular Viewer / AI Assistant (canvas
+  identity preserved across navigation — probed), `frameloop="never"` while
+  hidden, idle prefetch of heavy chunks after first paint.
+- Python: lazy `requests` imports (providers + PubChem); engine import no
+  longer loads requests/urllib3. Best-of-5 engine import 175.8 → 91.9 ms.
+  Navigation timing duration 703.5 → 240.2 ms (same sandbox).
+- Unslop pass (skill by Damir Sokolovsky, CC BY 4.0, installed at
+  `.agents/skills/unslop/`): decorative gradients/glows removed from
+  molecule strip/cards/toggle; 3 functional gradients remain (pH scale,
+  lab grid). See `docs/UNSLOP_AUDIT.md`.
+- Gates: typecheck clean; build OK; pytest 61 passed; browser probes
+  (keep-alive, context menu, sidebar, statusbar, shortcuts) pass with zero
+  page errors; screenshots `docs/screenshots/v252_*.png`.
+- Not yet verified (blocked on push token → Windows CI): installer build,
+  clean-Windows install, real-GPU performance. See
+  `docs/FINAL_TEST_REPORT.md`. Stable tagging follows the CI-green rule.
