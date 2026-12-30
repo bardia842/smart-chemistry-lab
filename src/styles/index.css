@@ -1319,8 +1319,16 @@ input[type="range"].slider {
   overflow-y: auto;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-content: start;
+}
+
+/* grid items default to min-width:auto (=min-content): a long nowrap session
+   title would otherwise widen the row past the sidebar and clip mid-word
+   instead of ellipsizing inside the row. */
+.chat-session-list > * {
+  min-width: 0;
 }
 
 [data-theme="dark"] {
