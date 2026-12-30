@@ -478,3 +478,44 @@ screenshot-audited in light mode.
 - CI outcome: Flutter Desktop workflow green (analyze/test/windows build)
   after API-alignment fixes; Frontend CI and Tauri Windows Build green;
   v2.5.2 released with verified installer assets (see FINAL_TEST_REPORT).
+
+## 14. v2.5.3 — scroll architecture + full-page screenshot sweep (2026-12-30)
+
+User-reported: no page scrolled; assistant composer hidden below the fold;
+messages grew the page instead of scrolling; session titles clipped mid-word.
+
+Root causes found in code:
+1. Keep-alive wrapper inline `display:block` broke the flex height chain
+   (`.page-stack` height:auto grew with content → panel/composer overflowed).
+2. `.page-scroll:has(.chat-layout)` matched the kept-mounted *hidden*
+   assistant too → `overflow:hidden` locked scrolling on every page after
+   the first assistant visit.
+3. Forced `min-height:620px/420px` overflowed short windows.
+4. `.chat-session-list` grid items had default `min-width:auto`, so a long
+   nowrap title widened the row to 437px past the 272px sidebar and clipped
+   mid-word instead of ellipsizing.
+
+Fixes: `.chat-host` flex wrapper + `.kept-hidden` class (App.tsx);
+`.page-scroll.page-chat` set by Shell only while assistant is active;
+`grid-template-rows:minmax(0,1fr)` on the chat layout; min-heights removed;
+`overscroll-behavior:contain`; sidebar `.nav-list` shrinkable;
+`.chat-session-list{grid-template-columns:minmax(0,1fr)}` + `> *{min-width:0}`.
+
+Verification (local production build + headless Chromium, 1440×900):
+- Assistant metrics: composer bottom 825 ≤ viewport 900 ✓; panel bottom 839
+  = page-scroll bottom − padding ✓; messages scrollHeight 3036 > clientH 504 ✓;
+  stuck to bottom (scrollTop 2532 = max) ✓; wheel −800/+800 → 1732 → 2532 ✓.
+- At 1366×768: composer bottom 693 ≤ 768 ✓ (panel bottom 707).
+- Title after fix: row 230px (was 437px), title scrollW 377 > clientW 170,
+  ellipsis rendered inside the row ✓ (screenshot crop reviewed).
+- Dashboard after visiting assistant: `overflow-y:auto` restored ✓.
+- Screenshots of all 9 pages reviewed individually:
+  `docs/screenshots/v253_*.png` (13 files incl. assistant light/scrolled-up/
+  1366×768 and short-window dashboard). No layout defects found beyond the
+  title clipping fixed above. (Materials/history/reports/settings first
+  captures showed only the Suspense spinner — slow chunk parse under the
+  sandbox; re-taken with content waits, all render correctly.)
+- CI: Frontend/Engine success (52757629990); Tauri Windows Build for tag
+  v2.5.3 success (52757631198) after force-moving the tag to e4569d3.
+- Release v2.5.3 published (id 503960127): setup.exe 47,448,862 B
+  (asset 971818166), MSI 48,226,304 B (asset 971818401), both `uploaded`.
