@@ -538,8 +538,6 @@ class LocalEngine {
           "## تفسیر",
           "",
           "با نزدیک‌شدن حجم باز افزوده به نقطه هم‌ارزی، pH با شیب بیشتری تغییر می‌کند؛ زیرا ظرفیت بافری محلول در این ناحیه کمتر می‌شود. برای عدد دقیق در هر لحظه، مقدار pH نمایش‌داده‌شده در صفحه آزمایشگاه را ملاک قرار دهید.",
-          "",
-          "> در نسخه مرورگر بدون کلید AI، این پاسخ محلی و آموزشی است. برای گفت‌وگوی کامل هوش مصنوعی، در تنظیمات حالت OpenAI را با کلید خود فعال کنید یا از نسخه دسکتاپ با موتور Python استفاده کنید.",
         ].join("\n")
       : [
           "## Experiment analysis",
@@ -555,8 +553,6 @@ class LocalEngine {
           "## Interpretation",
           "",
           "As the added base approaches the equivalence point, pH changes more steeply because buffer capacity is lowest in this region.",
-          "",
-          "> Browser-local mode: this is an educational local answer. Configure OpenAI mode in Settings or use the desktop app with the Python engine for full AI chat.",
         ].join("\n");
     return {
       ok: true,
